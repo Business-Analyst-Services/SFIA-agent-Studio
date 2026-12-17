@@ -1,6 +1,6 @@
 /* Site bar: brand + one "Background" menu holding every screen. <script src="nav.js" defer></script> */
 (function () {
-  const items = [["index.html", "Muster demo"], ["capability-map.html", "Capability map"], ["agents.html", "Role agents"], ["value-streams.html", "Value streams"], ["domains.html", "Domains"], ["integrate.html", "Integrate"], ["https://github.com/Business-Analyst-Services/SFIA-agent-Studio", "GitHub"]];
+  const items = [["index.html", "Muster demo"], ["capability-map.html", "Capability map"], ["agents.html", "Role agents"], ["value-streams.html", "Value streams"], ["domains.html", "Domains"], ["integrate.html", "Integrate"], ["setup.html", "Set up"], ["https://github.com/Business-Analyst-Services/SFIA-agent-Studio", "GitHub"]];
   const here = location.pathname.split("/").pop() || "index.html";
   const css = `.site-nav{position:sticky;top:0;z-index:100;background:var(--panel,#fff);border-bottom:1px solid var(--line,#d9e1df);
     padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));padding-top:env(safe-area-inset-top,0px)}
