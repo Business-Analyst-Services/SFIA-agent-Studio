@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Set up Muster</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Public+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: platform tabs, then requirements, step list, and a mock of the admin screen for the selected step */
+:root{--bg:#f4f6f6;--panel:#fff;--ink:#14211f;--muted:#5b6b68;--line:#d9e1df;--accent:#0f6e64;--accent-soft:#dcefeb;--warm:#c2410c;--warn-soft:#fbecd9;--code:#eef2f1;
+--f-display:"Familjen Grotesk",system-ui,sans-serif;--f-body:"Public Sans",system-ui,sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1514;--panel:#152120;--ink:#e3ecea;--muted:#93a6a2;--line:#273634;--accent:#5cc9b8;--accent-soft:#183a35;--warm:#ffb15c;--warn-soft:#3a2a16;--code:#0b1110;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--f-body)}
+.wrap{max-width:1180px;margin:0 auto;padding-block:26px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:700 32px/1.1 var(--f-display);margin:0 0 6px;text-wrap:balance}
+h2{font:700 22px/1.2 var(--f-display);margin:36px 0 8px}
+p{max-width:72ch}
+.lede{color:var(--muted);font-size:16px}
+a{color:var(--accent)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 0}
+.tabs button{font:600 13.5px var(--f-body);border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 14px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.req{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:14px;font-size:14px}
+.req b{font-family:var(--f-display)}
+.grid{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:14px;margin-top:14px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.steps button{width:100%;text-align:left;font:600 14px var(--f-body);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;display:flex;gap:10px;align-items:baseline}
+.steps button span{font:500 12px var(--f-mono);color:var(--muted);min-width:1.5em}
+.steps button[aria-current=step]{border-color:var(--accent);background:var(--accent-soft)}
+.screen{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.bar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 14px;color:#fff;font:600 13px var(--f-body)}
+.bar code{font:400 12px var(--f-mono);opacity:.9}
+.inner{padding:14px 16px}
+.crumb{font-size:13px;color:var(--accent)}
+.inner h3{font:700 20px var(--f-display);margin:2px 0 4px}
+.path{font:12.5px var(--f-mono);color:var(--muted);margin:0 0 12px}
+.rowx{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--line);padding:10px 0;font-size:14px;flex-wrap:wrap}
+.ctl{border:2px solid var(--warm);border-radius:6px;padding:3px 9px;font:500 13px var(--f-mono)}
+.why{background:var(--code);border-radius:8px;padding:10px 12px;font-size:14px;margin-top:12px}
+.note{background:var(--warn-soft);border-left:3px solid var(--warm);padding:10px 14px;border-radius:0 8px 8px 0;font-size:14px;margin-top:12px}
+.nav{display:flex;justify-content:space-between;margin-top:12px}
+.nav button{font:600 13px var(--f-body);border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:14px}
+.tw{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:10px}
+td,th{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font:600 11px var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Set up Muster on each platform</h1>
+<p class="lede">A screen-by-screen walkthrough of the admin steps for each front door. Pick a platform, then a step: the mock screen shows where to go and the control to change, outlined in orange. For what each integration does and its code, see <a href="integrate.html">Integrate</a>.</p>
+
+<div class="tabs" role="tablist" aria-label="Platforms" id="tabs"></div>
+<div class="req" id="req" aria-live="polite"></div>
+
+<div class="grid">
+ <ol class="steps" id="steps" aria-label="Steps"></ol>
+ <div>
+  <section class="screen" id="screen" aria-live="polite">
+   <div class="bar" id="bar"><span id="app"></span><code id="url"></code></div>
+   <div class="inner"><div class="crumb" id="crumb"></div><h3 id="title"></h3><p class="path" id="path"></p><div id="body"></div></div>
+  </section>
+  <div class="nav"><button type="button" id="prev">← Back</button><button type="button" id="next">Next →</button></div>
+ </div>
+</div>
+
+<h2>What each platform needs</h2>
+<div class="tw"><table>
+<thead><tr><th>Platform</th><th>Licence or plan</th><th>Admin role</th><th>Credentials</th><th>Endpoint</th></tr></thead>
+<tbody>
+<tr><td>Microsoft Teams</td><td>Teams licence per user (Business Basic is enough)</td><td>Teams admin or Global admin</td><td>Bot app ID and client secret</td><td>HTTPS <code>/api/messages</code></td></tr>
+<tr><td>Microsoft 365 Copilot</td><td>Microsoft 365 Copilot per user</td><td>Microsoft 365 admin</td><td>Same as Teams</td><td>Same as Teams</td></tr>
+<tr><td>Slack</td><td>Any Slack plan</td><td>Workspace admin, if app approval is on</td><td>Bot token, signing secret</td><td>Events URL, or Socket Mode</td></tr>
+<tr><td>Google Meet</td><td>Google Workspace per user</td><td>Google Workspace super admin</td><td>Google Cloud OAuth client</td><td>HTTPS side-panel page</td></tr>
+<tr><td>Web (GitHub Pages)</td><td>GitHub Pro, Team or Enterprise; Enterprise Cloud for private Pages</td><td>Repo owner or admin</td><td>Fine-grained token or GitHub App</td><td>None (static site)</td></tr>
+<tr><td>Atlassian Rovo</td><td>Paid Jira or Confluence Cloud with Rovo</td><td>Org or site admin</td><td>Forge variables</td><td>Muster endpoint in Forge permissions</td></tr>
+</tbody></table></div>
+<p class="note">Admin screens change often. Microsoft is moving tenants to unified app management, which can lock app publishing for a while; Copilot, Meet and Rovo developer steps also change. Check each vendor's current docs if a menu name differs.</p>
+</div>
+
+<script>
+const P = {
+ teams: {name: "Microsoft Teams", app: "Teams admin center", col: "#464775",
+  req: "<b>Needs:</b> a Teams licence per user, a Teams admin to approve, a bot registration with a client secret, and an HTTPS messaging endpoint. Approval happens in your own tenant, not at Microsoft.",
+  s: [
+   ["Build the package", "Teams Developer Portal", "#4f52b2", "dev.teams.microsoft.com/apps", "Apps › Muster", "App package", "Developer Portal › Apps › Muster", [["Manifest, icons, bot ID", "Complete"]], "Or zip manifests/teams-manifest.json with the two icons."],
+   ["Add the bot secret", "Teams Developer Portal", "#4f52b2", "dev.teams.microsoft.com/bots", "Tools › Bot management › Muster", "Client secrets", "Tools › Bot management › Muster › Client secrets", [["Add a client secret for your bot", "Add", 1]], "Copy it once into MICROSOFT_APP_PASSWORD."],
+   ["Submit to your org", "Teams Developer Portal", "#4f52b2", "dev.teams.microsoft.com/apps", "Apps › Muster › Publish", "Publish to your org", "Apps › Muster › Publish › Publish to your org", [["Publish to your org", "Submit", 1], ["Publish to Teams Store", "Not needed: public, Microsoft-reviewed"]], "The package lands in your tenant's app catalog as a submitted custom app, status Blocked until approved."],
+   ["Create a setup policy", 0, 0, "admin.teams.microsoft.com/policies/app-setup", "App setup policies › Add", "Muster testers", "Teams apps › Setup policies › Add", [["Upload custom apps", "On", 1], ["User pinning", "On"]], "Keeps custom apps limited to the people you test with."],
+   ["Assign the policy", 0, 0, "admin.teams.microsoft.com/users", "Manage users › tester › Policies", "Edit policy assignment", "Users › Manage users › tester › Policies › tick App setup policy › Edit", [["Select App setup policy", "Muster testers", 1]], "Apply, then Confirm. Allow a few hours to take effect."],
+   ["Approve: Publish", 0, 0, "admin.teams.microsoft.com/policies/manage-apps", "Manage apps › Muster", "Muster", "Teams apps › Manage apps › search Muster › Muster", [["New version · Pending action", "Publish", 1]], "This click is the approval. If it's disabled and a 'setting up your new app management experience' banner shows, wait for the migration or raise a Microsoft support request.", 1],
+   ["Choose who can use it", 0, 0, "admin.teams.microsoft.com/policies/manage-apps", "Manage apps › Muster › Users and groups", "Users and groups", "Muster › Users and groups", [["Available to", "Specific users or groups", 1]], "Status should change from Blocked to Allowed."],
+   ["Allow custom apps org-wide", 0, 0, "admin.teams.microsoft.com/policies/manage-apps", "Manage apps › Actions", "Org-wide app settings", "Manage apps › Actions › Org-wide app settings", [["Let users interact with custom apps", "On", 1]], ""],
+   ["Test in Teams", "Microsoft Teams", "#6264a7", "teams.microsoft.com", "Apps › Your agents and apps", "Built for your org", "Teams (as a tester) › Apps › Built for your org › Muster", [["Muster", "Add", 1]], "Send a message; Muster should reply."]
+  ]},
+ copilot: {name: "Microsoft 365 Copilot", app: "Microsoft 365 admin center", col: "#2b2b2b",
+  req: "<b>Needs:</b> a Microsoft 365 Copilot licence for each user, a Microsoft 365 admin, and the same bot as Teams. Muster becomes a custom engine agent by extending the Teams app.",
+  s: [
+   ["Extend the manifest", "VS Code · Agents Toolkit", "#0e639c", "manifests/teams-manifest.json", "manifest › copilotAgents", "Custom engine agent", "Add copilotAgents › customEngineAgents pointing at the bot ID", [["type: bot · id", "Muster bot ID", 1]], "Check field names against Microsoft's current custom engine agent docs."],
+   ["Resubmit", "Teams Developer Portal", "#4f52b2", "dev.teams.microsoft.com/apps", "Apps › Muster › Publish", "New version", "Bump the version › Publish › Publish to your org", [["Publish to your org", "Submit", 1]], "Arrives as an updated custom app."],
+   ["Approve", 0, 0, "admin.cloud.microsoft/#/agents/all/requested", "Agents › All agents › Requests", "Muster", "Agents › All agents › Requests (or Teams Manage apps)", [["Muster", "Approve", 1]], ""],
+   ["Choose who can use it", 0, 0, "admin.cloud.microsoft/#/agents", "Agents › Muster", "Availability", "Muster › Availability", [["Users", "Copilot-licensed testers", 1]], "Users without a Copilot licence won't see it."],
+   ["Test in Copilot", "Microsoft 365 Copilot", "#6264a7", "m365.cloud.microsoft/chat", "Copilot › Agents", "Copilot chat", "Copilot › Agents panel › Muster", [["Muster", "Open", 1]], ""]
+  ]},
+ slack: {name: "Slack", app: "Slack API", col: "#4a154b",
+  req: "<b>Needs:</b> a workspace where you can install apps (or an admin to approve), a bot token and signing secret, and a public events URL or Socket Mode.",
+  s: [
+   ["Create the app", 0, 0, "api.slack.com/apps", "Your Apps", "Create New App", "Create New App › From scratch", [["App name", "Muster"], ["Workspace", "Yours", 1]], ""],
+   ["Add bot scopes", 0, 0, "api.slack.com/apps/…/oauth", "OAuth & Permissions", "Bot Token Scopes", "OAuth & Permissions › Scopes › Bot Token Scopes", [["Scopes", "app_mentions:read · chat:write · im:history · im:read · im:write", 1]], ""],
+   ["Open the Messages tab", 0, 0, "api.slack.com/apps/…/app-home", "App Home", "Show tabs", "App Home › Messages tab", [["Allow messages from the Messages tab", "On", 1]], "Lets people DM Muster."],
+   ["Connect events", 0, 0, "api.slack.com/apps/…/event-subscriptions", "Event Subscriptions", "Enable events", "Event Subscriptions › On", [["Request URL", "https://YOUR-HOST/slack/events", 1], ["Bot events", "app_mention · message.im"]], "Or turn on Socket Mode and skip the public URL."],
+   ["Install", 0, 0, "api.slack.com/apps/…/install-on-team", "Install App", "Install to workspace", "Install App › Install to Workspace", [["Install to Workspace", "Install", 1]], "If approval is on, this sends a request to your Slack admin."],
+   ["Store the secrets", 0, 0, "api.slack.com/apps/…/general", "Basic Information", "App credentials", "Copy the bot token and signing secret into .env", [["SLACK_BOT_TOKEN", "xoxb-…", 1], ["SLACK_SIGNING_SECRET", "…"]], ""],
+   ["Test in Slack", "Slack", "#4a154b", "app.slack.com", "Direct messages › Muster", "Muster", "DM Muster, or /invite @Muster to a channel", [["@Muster", "Reply received", 1]], ""]
+  ]},
+ meet: {name: "Google Meet", app: "Google Cloud console", col: "#1a73e8",
+  req: "<b>Needs:</b> a Google Workspace tenant (personal Gmail can't install private add-ons), a Google Cloud project, a super admin, and Muster's web UI on HTTPS. Muster runs as a Meet add-on side panel; use a Google Chat app for one-to-one chat.",
+  s: [
+   ["Create a Cloud project", 0, 0, "console.cloud.google.com/projectcreate", "New project", "Muster", "Google Cloud console › New project", [["Project name", "Muster", 1]], ""],
+   ["Turn on the APIs", 0, 0, "console.cloud.google.com/apis/library", "APIs & Services › Library", "Enable APIs", "APIs & Services › Library", [["Google Workspace Marketplace SDK", "Enable", 1], ["Google Chat API (optional)", "Enable"]], ""],
+   ["Build the side panel", "Code", "#0e639c", "Meet Add-ons SDK", "Muster web UI", "Side panel page", "Load Muster's web UI in the Meet side panel with the Meet Add-ons SDK", [["Side panel URL", "https://YOUR-HOST/meet", 1]], "Check the SDK steps against Google's current developer docs."],
+   ["Configure the add-on", 0, 0, "console.cloud.google.com/apis/api/appsmarket-component.googleapis.com", "Marketplace SDK › App configuration", "Meet add-on", "Marketplace SDK › App configuration › Meet add-on", [["Side panel URL", "https://YOUR-HOST/meet", 1], ["OAuth scopes", "Minimum needed"]], ""],
+   ["Publish privately", 0, 0, "console.cloud.google.com/apis/api/appsmarket-component.googleapis.com", "Marketplace SDK › Store listing", "Visibility", "Store listing › Visibility", [["Visibility", "Private (your domain only)", 1]], ""],
+   ["Install for users", "Google Admin console", "#5f6368", "admin.google.com", "Apps › Google Workspace Marketplace apps", "Muster", "Apps › Google Workspace Marketplace apps › Muster", [["Install for", "Test users or group", 1]], ""],
+   ["Test in Meet", "Google Meet", "#00832d", "meet.google.com", "Meeting › Activities", "Muster", "Start a call › Activities › Muster", [["Muster side panel", "Ask a question", 1]], ""]
+  ]},
+ web: {name: "Web (GitHub Pages)", app: "GitHub", col: "#24292f",
+  req: "<b>Needs:</b> GitHub Pro, Team or Enterprise for Pages from a private repo, and Enterprise Cloud for private Pages. On other plans the published site is public even when the repo is private.",
+  s: [
+   ["Create the repo", 0, 0, "github.com/new", "New repository", "Repository", "New › Owner: your organisation", [["Visibility", "Private", 1]], ""],
+   ["Add a Pages workflow", "Code", "#0e639c", ".github/workflows/pages.yml", "Actions", "Build and deploy", "Add a workflow that assembles _site and deploys to Pages", [["Trigger", "push to main", 1]], "This repo's own workflow is a working example."],
+   ["Turn on Pages", 0, 0, "github.com/…/settings/pages", "Settings › Pages", "GitHub Pages", "Settings › Pages › Build and deployment", [["Source", "GitHub Actions", 1]], ""],
+   ["Set visibility", 0, 0, "github.com/…/settings/pages", "Settings › Pages", "Access", "Settings › Pages › Visibility", [["Visibility", "Private (Enterprise Cloud only)", 1]], "Without Enterprise Cloud, publish nothing confidential.", 1],
+   ["Give Muster access", 0, 0, "github.com/settings/personal-access-tokens", "Developer settings", "Fine-grained token", "Settings › Developer settings › Fine-grained tokens", [["Repository access", "This repo only · Contents: read and write", 1]], "Or a GitHub App installed on this repo."],
+   ["Test", 0, 0, "github.com/…/actions", "Actions", "Latest run", "Actions run passes › open the Pages URL", [["pages build and deployment", "Visit site", 1]], ""]
+  ]},
+ rovo: {name: "Atlassian Rovo", app: "Atlassian", col: "#0c66e4",
+  req: "<b>Needs:</b> paid Jira or Confluence Cloud with Rovo, an org or site admin, and the Forge CLI for the full Muster route. Rovo Studio is quicker but can't call Muster's backend.",
+  s: [
+   ["Check Rovo is on", 0, 0, "admin.atlassian.com", "Organisation › Rovo", "Rovo", "admin.atlassian.com › Apps › Rovo", [["Rovo for your site", "On", 1]], ""],
+   ["Pick a route", 0, 0, "your-site.atlassian.net", "Decision", "Studio or Forge", "Rovo Studio (no code) or a Forge app (calls Muster)", [["Rovo Studio", "Instructions and knowledge only"], ["Forge app", "Full Muster, recommended", 1]], ""],
+   ["Create the Forge app", "Terminal", "#2b2b2b", "forge create", "Forge CLI", "rovo:agent module", "forge create › Rovo agent template", [["manifest.yml", "rovo:agent + actions → Muster endpoint", 1]], "Allow Muster's endpoint in the manifest's external permissions."],
+   ["Deploy and install", "Terminal", "#2b2b2b", "forge deploy · forge install", "Forge CLI", "Install on your site", "forge deploy, then forge install for Jira and Confluence", [["forge variables set --encrypt", "MUSTER_KEY", 1]], ""],
+   ["Share the agent", 0, 0, "your-site.atlassian.net", "Rovo › Agents › Muster", "Agent settings", "Rovo › Agents › Muster › Settings", [["Who can use", "Your team", 1]], ""],
+   ["Test in Jira", 0, 0, "your-site.atlassian.net/jira", "Rovo chat", "Muster", "Jira or Confluence › Rovo chat › Agents › Muster", [["Ask about an issue", "Reply received", 1]], ""]
+  ]}
+};
+let pk = (location.hash.slice(1) in P) ? location.hash.slice(1) : "teams", si = 0;
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+function render() {
+ const p = P[pk], s = p.s[si];
+ $("tabs").innerHTML = Object.entries(P).map(([k, v]) => `<button type="button" role="tab" aria-selected="${k === pk}" data-k="${k}">${v.name}</button>`).join("");
+ $("req").innerHTML = p.req;
+ $("steps").innerHTML = p.s.map((x, i) => `<li><button type="button" data-i="${i}"${i === si ? ' aria-current="step"' : ""}><span>${i + 1}</span>${esc(x[0])}</button></li>`).join("");
+ $("bar").style.background = s[2] || p.col;
+ $("app").textContent = s[1] || p.app;
+ $("url").textContent = s[3];
+ $("crumb").textContent = s[4];
+ $("title").textContent = s[5];
+ $("path").textContent = s[6];
+ $("body").innerHTML = s[7].map(([a, b, t]) => `<div class="rowx"><span>${esc(a)}</span><span${t ? ' class="ctl"' : ""}>${esc(b)}</span></div>`).join("") +
+  (s[8] ? `<div class="${s[9] ? "note" : "why"}">${esc(s[8])}</div>` : "");
+ $("prev").disabled = si === 0; $("next").disabled = si === p.s.length - 1;
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { pk = b.dataset.k; si = 0; history.replaceState(null, "", "#" + pk); render(); } };
+$("steps").onclick = (e) => { const b = e.target.closest("button"); if (b) { si = +b.dataset.i; render(); } };
+$("prev").onclick = () => { if (si > 0) { si--; render(); } };
+$("next").onclick = () => { if (si < P[pk].s.length - 1) { si++; render(); } };
+render();
+</script>
+<script src="nav.js" defer></script>
+</body>
+</html>
