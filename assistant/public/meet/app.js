@@ -57,9 +57,11 @@ function home(){
   h('label',{for:'code'},'Team code'),code,err,
   go);
  outside.oninput=()=>{go.textContent=outside.value.trim()?'Send Muster to the call':'Start the meeting'};
- const join=h('form',{class:'card',onsubmit:e=>{e.preventDefault();const m=link.value.toLowerCase().match(/[a-z]{3}-[a-z]{4}-[a-z]{3}/);if(m)location.href='/meet/'+m[0];else{link.setCustomValidity('Paste a meeting link or a code like abc-defg-hij');link.reportValidity()}}},
+ /* A Teams or Google Meet link in the Join box means "bring Muster there", so move it to the right box. */
+ const elsewhere=()=>{if(!/teams\.(microsoft\.com|live\.com|cloud\.microsoft)|meet\.google\.com/i.test(link.value))return false;outside.value=link.value.trim();link.value='';outside.oninput();form.scrollIntoView({block:'end'});(code.value?go:code).focus();toast('That call is in Teams or Google Meet. Press “Send Muster to the call” and Muster will join it there.',9000);return true};
+ const join=h('form',{class:'card',onsubmit:e=>{e.preventDefault();if(elsewhere())return;const m=link.value.toLowerCase().match(/[a-z]{3}-[a-z]{4}-[a-z]{3}/);if(m)location.href='/meet/'+m[0];else{link.setCustomValidity('Paste a meeting link or a code like abc-defg-hij');link.reportValidity()}}},
   h('h2',{},'Join a meeting'),h('label',{for:'link'},'Link or code'),link,h('button',{class:'btn ghost'},'Join'));
- link.oninput=()=>link.setCustomValidity('');code.onchange=()=>{store.set('code',code.value);past()};
+ link.oninput=()=>{link.setCustomValidity('');elsewhere()};code.onchange=()=>{store.set('code',code.value);past()};
  app.replaceChildren(h('main',{class:'home'},h('header',{},h('div',{class:'hero'}),h('h1',{},'Meetings with Muster in the room'),h('p',{},'Talk with your team, say “Muster, join us”, agree a plan, and the right agents join the call and get to work.')),h('div',{class:'cols'},form,h('div',{},join,list))));
  Kelpie.mood='idle';Kelpie.mount(app.querySelector('.hero'));past()}
 
