@@ -23,6 +23,7 @@ const { parseCallLink, readEvent } = await import("./meet/external.js");
 const LINK = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%7d";
 assert.equal(parseCallLink(`Join the meeting now <${LINK}>\nMeeting ID: 123`)?.url, LINK);
 assert.equal(parseCallLink(`https://aus01.safelinks.protection.outlook.com/ap/t-59584e83/?url=${encodeURIComponent(LINK)}&data=05`)?.url, LINK);
+assert.equal(parseCallLink("Join:\nhttps://teams.microsoft.com/meet/4935000000000?p=AbCdEf123\n\nMeeting ID:\n493")?.url, "https://teams.microsoft.com/meet/4935000000000?p=AbCdEf123");
 assert.equal(parseCallLink("https://meet.google.com/abc-defg-hij")?.platform, "Google Meet");
 for (const bad of ["https://teams.microsoft.com.evil.example/x", "http://teams.microsoft.com/l/x", "https://example.com/?u=https://teams.microsoft.com/l/x", "https://teams.microsoft.com/", "hello"]) assert.equal(parseCallLink(bad), null, bad);
 assert.equal(readEvent({ event: "transcript.data" }), null);
