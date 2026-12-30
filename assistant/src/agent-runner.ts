@@ -37,7 +37,7 @@ export async function runAgent(agent: AgentDef, task: string, context: string, n
   let calls = 0;
   audit("agent.start", { agent: agent.id, level, task: task.slice(0, 500), tools: tools.length });
   for (let turn = 0; turn < 12; turn++) {
-    const res = await anthropic.messages.create({ model: MODEL, max_tokens: 4096, system, messages, ...(apiTools.length ? { tools: apiTools } : {}) });
+    const res = await anthropic.messages.create({ model: MODEL, max_tokens: 16000, system, messages, ...(apiTools.length ? { tools: apiTools } : {}) });
     messages.push({ role: "assistant", content: res.content });
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     if (res.stop_reason !== "tool_use" || uses.length === 0) {

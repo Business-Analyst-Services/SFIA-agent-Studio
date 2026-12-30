@@ -29,7 +29,8 @@ Site navigation lives in the **Background** menu (top right): Capability map, Ro
 | `site/domains.html` | Domain packs for 12 industries (data in `data/domains.json`, built by `scripts/build_domains.py`): systems of record, standards, MCP routes, read/write/never rules and a runnable scenario each. |
 | `site/integrate.html` | How to plug the Muster assistant into Slack, Teams, email, intranets, Jira Service Management, ServiceNow, the REST API, and Rovo / Copilot Studio / Claude Code. |
 | `site/vendor/three.min.js` | three.js (pinned, self-hosted) for the 3D Muster. |
-| `assistant/` | The deployable Muster service — see below and `assistant/README.md`. |
+| `assistant/` | The deployable Muster service, including the **meeting app** at `/meet` where people and Muster join the same call. See `assistant/README.md`. |
+| `render.yaml` | One-click hosting for the service on Render. |
 | `data/roles.json` | 75 role profiles extracted from the PDF: family, description, example job titles, skills with codes and level ranges. |
 | `data/mcp-catalog.json` / `data/mcp-map.json` | MCP servers (status, purpose, source) and which are recommended per role family and role. |
 | `agents/*.md` | Generated role agents (75). Claude Code subagent format: copy into `.claude/agents/`. |

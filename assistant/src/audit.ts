@@ -1,9 +1,9 @@
 // Append-only audit trail of every delegation, tool call and approval.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { ASSISTANT_ROOT } from "./catalog.js";
+import { DATA_DIR } from "./catalog.js";
 
-const dir = join(ASSISTANT_ROOT, "logs");
+const dir = join(DATA_DIR, "logs");
 mkdirSync(dir, { recursive: true });
 
 export function audit(event: string, data: Record<string, unknown>) {

@@ -1,0 +1,29 @@
+# One-click hosting for Muster on Render: https://render.com/docs/infrastructure-as-code
+# In Render choose New > Blueprint, pick this repository, and fill in the values it asks for.
+services:
+  - type: web
+    name: muster
+    runtime: docker
+    dockerfilePath: ./assistant/Dockerfile
+    dockerContext: .
+    plan: 0.5c-512mb
+    region: singapore          # the closest Render region to Australia
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"   # a deploy restarts the server and drops live meetings, so deploy by hand between meetings
+    disk:                      # meetings, transcripts, agents' work and the audit log
+      name: muster-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: MUSTER_DATA_DIR
+        value: /data
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: MUSTER_TEAM_CODE          # what your team types to start meetings and approve work
+        sync: false
+      - key: CLOUDFLARE_TURN_KEY_ID    # connects people behind office firewalls
+        sync: false
+      - key: CLOUDFLARE_TURN_API_TOKEN
+        sync: false
+      - key: MUSTER_WEB_TOKEN          # protects the chat widget's API, which would otherwise be open to anyone
+        generateValue: true
