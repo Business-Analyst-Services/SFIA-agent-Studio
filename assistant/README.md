@@ -54,6 +54,19 @@ Agents are read from the repo's `agents/` folder. Regenerate them at another lev
 
 **Models.** Muster uses `MUSTER_MEET_MODEL` (default `claude-opus-5-6`, which needs 30-day data retention on your Claude account), and agents use `MUSTER_AGENT_MODEL`. If a safety check declines a request, the API retries it on a fallback model.
 
+### Muster in Teams and Google Meet
+
+Start a meeting on `/meet` with a Teams or Google Meet link, and Muster joins that call as a guest through [Recall.ai](https://docs.recall.ai). Set `RECALL_API_KEY`, `RECALL_REGION` and a voice key (`MINIMAX_API_KEY`, or the ElevenLabs pair).
+
+1. **Let it in.** Teams holds outside bots in the lobby by default, so someone in the call has to admit Muster. A company's IT team can block outside bots altogether.
+2. **Talk to it.** It works as in Muster's own meetings, and people can also type to it in the call's chat. Its video tile shows Muster, the plan and the crew. Agents speak through the same guest.
+3. **Keep the `/meet` page open.** The team agrees plans, approves work and shares Muster's screen there. People in the call are treated as guests until a team member allows them on the People panel, because names in a call aren't verified. A meeting room device counts as one person.
+4. **When the call ends**, Muster leaves and the page becomes the record. If someone removes Muster, the page can send it back.
+
+What people say goes to Recall.ai to be written down (English only; outside the EU region this happens in the US). Muster asks Recall.ai to keep no recording. The transcript is kept here with the meeting. Muster says in the call's chat that it is listening, but the chat can be closed to guests, so tell people yourself too.
+
+How it works: the bot opens `/meet/<id>/stage` and streams that page as its camera and microphone; what people say arrives at `/api/meet/<id>/recall`. Both need a key made for that one meeting. Tests use a stand-in for Recall.ai (`src/fake-recall.ts`).
+
 ### Put it online
 
 [`render.yaml`](../render.yaml) sets everything up on Render: choose **New > Blueprint**, pick this repository, and fill in the values it asks for. Any host that runs one always-on container with WebSockets, HTTPS and a persistent disk works too. Browsers only allow cameras and microphones over HTTPS.
@@ -103,6 +116,7 @@ Any container host works (Azure App Service, AWS App Runner, Fly.io, Cloud Run).
 | `src/approvals.ts` | Pending actions and their approval or rejection |
 | `src/channels/*` | Web, webhook, Slack, Teams and Gmail adapters |
 | `src/meet/*`, `public/meet/*` | The meeting room: call set-up, Muster in the call, saved meetings, and the page itself |
+| `src/meet/external.ts`, `public/meet/stage.*` | Muster in Teams and Google Meet: the Recall.ai bot, and the page it shows |
 | `src/demo.ts`, `src/fake-claude.ts` | A scripted stand-in for Claude, for tests and offline demos |
 | `public/muster.js` | Embeddable web widget with the Muster character |
 

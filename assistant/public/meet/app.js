@@ -11,7 +11,7 @@ function h(tag,attrs,...kids){
  for(const[k,v]of Object.entries(attrs||{})){if(v==null||v===false)continue;
   if(k==='class')el.className=v;else if(k==='html')el.innerHTML=v;else if(k.startsWith('on'))el.addEventListener(k.slice(2),v);
   else if(k in el&&typeof v!=='string')el[k]=v;else el.setAttribute(k,v===true?'':v)}
- el.append(...kids.flat().filter(x=>x!=null&&x!==false));return el}
+ el.append(...kids.flat(Infinity).filter(x=>x!=null&&x!==false));return el}
 const P={
  mic:'<path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V21"/>',
  cam:'<rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 11 5.5-3v8l-5.5-3"/>',
@@ -28,29 +28,7 @@ const icon=(n,off)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" str
 const initials=n=>n.replace(/\(.*?\)/g,'').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
 const time=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 const day=t=>new Date(t).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
-const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(text,ms=5000){const t=h('div',{class:'toast',role:'status'},text);document.body.append(t);setTimeout(()=>t.remove(),ms)}
-
-/* Markdown from the agents. Everything is escaped first, so an output can never add its own HTML. */
-function md(src){
- const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>').replace(/&lt;br\s*\/?&gt;/g,'<br>')
-  .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
- const out=[],lines=src.replace(/\r/g,'').split('\n');let i=0;
- const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
- while(i<lines.length){const l=lines[i];let m;
-  if(/^\s*```/.test(l)){const b=[];i++;while(i<lines.length&&!/^\s*```/.test(lines[i]))b.push(lines[i++]);i++;out.push('<pre><code>'+esc(b.join('\n'))+'</code></pre>');continue}
-  if((m=l.match(/^(#{1,6})\s+(.*)/))){const n=Math.min(6,m[1].length+1);out.push(`<h${n}>${inline(m[2])}</h${n}>`);i++;continue}
-  if(/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)){out.push('<hr>');i++;continue}
-  if(l.includes('|')&&/^\s*\|?\s*:?-{2,}/.test(lines[i+1]||'')){const head=cells(l);i+=2;const rows=[];while(i<lines.length&&lines[i].includes('|')&&lines[i].trim())rows.push(cells(lines[i++]));
-   out.push('<div class="tbl"><table><thead><tr>'+head.map(c=>`<th>${inline(c)}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${inline(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>');continue}
-  if((m=l.match(/^\s*(?:([-*+])|\d+[.)])\s+/))){const tag=m[1]?'ul':'ol',b=[];
-   while(i<lines.length){const x=lines[i].match(/^(\s*)(?:([-*+])|\d+[.)])\s+(.*)/);if(x){b.push([x[1].length>1,x[3]]);i++}else if(/^\s{2,}\S/.test(lines[i])&&b.length){b[b.length-1][1]+=' '+lines[i].trim();i++}else break}
-   out.push(`<${tag}>`+b.map(([sub,t])=>`<li${sub?' class="sub"':''}>${inline(t).replace(/^\[( |x)\]\s/i,(_,c)=>c===' '?'☐ ':'☑ ')}</li>`).join('')+`</${tag}>`);continue}
-  if(/^\s*>/.test(l)){const b=[];while(i<lines.length&&/^\s*>/.test(lines[i]))b.push(lines[i++].replace(/^\s*>\s?/,''));out.push('<blockquote>'+inline(b.join(' '))+'</blockquote>');continue}
-  if(!l.trim()){i++;continue}
-  const b=[l];i++;while(i<lines.length&&lines[i].trim()&&!/^\s*(#{1,6}\s|```|>|[-*+]\s|\d+[.)]\s)/.test(lines[i])&&!lines[i].includes('|'))b.push(lines[i++]);
-  out.push('<p>'+inline(b.join(' '))+'</p>')}
- return out.join('')}
 
 async function api(path,opts={}){
  const r=await fetch(path,{...opts,headers:{'content-type':'application/json','x-team-code':store.get('code'),...opts.headers}});
@@ -63,18 +41,22 @@ function home(){
  const code=h('input',{id:'code',type:'password',autocomplete:'current-password',value:store.get('code')});
  const title=h('input',{id:'title',maxLength:120,placeholder:'Sprint planning'}),notes=h('textarea',{id:'notes',rows:5,placeholder:'Paste a brief, user stories or last meeting\'s actions. Muster reads this before it speaks.'});
  const file=h('input',{type:'file',id:'nfile',accept:'.txt,.md,.csv,.json,text/*',multiple:true,class:'vh',onchange:async()=>{for(const f of file.files){notes.value+=(notes.value?'\n\n':'')+'# '+f.name+'\n'+await f.text()}file.value='';if(notes.value.length>60000)err.textContent='The notes are too long. Muster reads the first 60,000 characters.'}});
+ const outside=h('input',{id:'outside',placeholder:'https://teams.microsoft.com/…'});
  const link=h('input',{id:'link',placeholder:'abc-defg-hij'});
  async function past(){list.replaceChildren();try{const{meetings}=await api('/api/meet');if(!meetings.length)return;
    list.append(h('h2',{},'Your team\'s meetings'),h('ul',{},meetings.map(m=>h('li',{},h('a',{href:'/meet/'+m.id},h('b',{},m.title),h('span',{},`${day(m.createdAt)}, ${time(m.createdAt)}${m.endedAt?'':' · open'}`)),
     m.review?h('span',{class:'badge warm'},`${m.review} to review`):m.working?h('span',{class:'badge'},`${m.working} working`):null))))}catch(e){}}
+ const go=h('button',{class:'btn go'},'Start the meeting');
  const form=h('form',{class:'card',onsubmit:async e=>{e.preventDefault();err.textContent='';store.set('code',code.value);const b=form.querySelector('button.go');b.disabled=true;
-  try{const{id}=await api('/api/meet',{method:'POST',body:JSON.stringify({title:title.value,notes:notes.value})});location.href='/meet/'+id}catch(x){err.textContent=x.message;b.disabled=false;if(x.status===401)code.focus()}}},
+  try{const{id}=await api('/api/meet',{method:'POST',body:JSON.stringify({title:title.value,notes:notes.value,link:outside.value})});location.href='/meet/'+id}catch(x){err.textContent=x.message;b.disabled=false;if(x.status===401)code.focus()}}},
   h('h2',{},'Start a meeting'),
   h('label',{for:'title'},'Name'),title,
   h('label',{for:'notes'},'What the team already has ',h('small',{},'(optional)')),notes,
   h('div',{class:'row'},file,h('label',{for:'nfile',class:'linkish'},'Add text files')),
+  h('label',{for:'outside'},'Teams or Google Meet link ',h('small',{},'(only if the meeting is there)')),outside,
   h('label',{for:'code'},'Team code'),code,err,
-  h('button',{class:'btn go'},'Start the meeting'));
+  go);
+ outside.oninput=()=>{go.textContent=outside.value.trim()?'Send Muster to the call':'Start the meeting'};
  const join=h('form',{class:'card',onsubmit:e=>{e.preventDefault();const m=link.value.toLowerCase().match(/[a-z]{3}-[a-z]{4}-[a-z]{3}/);if(m)location.href='/meet/'+m[0];else{link.setCustomValidity('Paste a meeting link or a code like abc-defg-hij');link.reportValidity()}}},
   h('h2',{},'Join a meeting'),h('label',{for:'link'},'Link or code'),link,h('button',{class:'btn ghost'},'Join'));
  link.oninput=()=>link.setCustomValidity('');code.onchange=()=>{store.set('code',code.value);past()};
@@ -93,7 +75,7 @@ async function devices(kind,id){
 async function lobby(id,note){
  M.id=id;let info;
  try{info=await api('/api/meet/'+id)}catch(e){return notice('That link doesn\'t work',e.message,h('a',{class:'btn',href:'/meet'},'Go to meetings'))}
- document.title='Join · Muster';
+ document.title='Join · Muster';const out=info.ended?null:info.platform;
  const err=h('p',{class:'err',role:'alert'},note||'');
  const name=h('input',{id:'name',maxLength:40,autocomplete:'name',required:true,value:store.get('name')}),code=h('input',{id:'code',type:'password',autocomplete:'current-password',value:store.get('code')});
  const vid=h('video',{muted:true,autoplay:true,playsInline:true}),hint=h('p',{class:'camhint'});
@@ -106,12 +88,13 @@ async function lobby(id,note){
  cam.onclick=async()=>{if(!M.cam){M.camOn=true;return get('video')}M.camOn=!M.camOn;M.cam.enabled=M.camOn;draw()};
  ms.onchange=()=>get('audio',ms.value);cs.onchange=()=>get('video',cs.value);
  const form=h('form',{class:'card',onsubmit:e=>{e.preventDefault();store.set('name',name.value.trim());store.set('code',code.value);Voice.unlock();M.name=name.value.trim();form.querySelector('.go').disabled=true;err.textContent='';connect()}},
-  h('h1',{},info.ended?'This meeting has ended':'Ready to join?'),info.ended&&h('p',{},'Join with the team code to see the record and review the work.'),
+  h('h1',{},info.ended?'This meeting has ended':out?`Muster in ${out}`:'Ready to join?'),out&&h('p',{},`Join the call in ${out} as usual. This page is where the team sees the plan and approves work.`),info.ended&&h('p',{},'Join with the team code to see the record and review the work.'),
   h('label',{for:'name'},'Your name'),name,info.codeNeeded&&[h('label',{for:'code'},'Team code ',h('small',{},'(guests can leave this blank)')),code],err,
-  h('button',{class:'btn go'},info.ended?'Open the record':'Join the meeting'),
-  !info.ended&&h('p',{class:'consent'},'Muster, an AI teammate, listens to this meeting. What people say is written down and kept with the meeting. Your browser may send your speech to its maker (such as Google) to turn it into text.',!Ears.supported&&h('b',{},' This browser can\'t write down speech, so Muster won\'t hear you. Use Chrome or Edge, or type in the chat.')));
- app.replaceChildren(h('main',{class:'lobby'+(info.ended?' solo':'')},!info.ended&&h('div',{class:'preview'},h('div',{class:'pv'},vid,hint,h('div',{class:'pvb'},mic,cam)),h('div',{class:'sel'},ms,cs)),form));
- if(!info.ended){draw();if(!M.mic)get('audio');if(!M.cam)get('video')}
+  h('button',{class:'btn go'},info.ended?'Open the record':out?'Open this page':'Join the meeting'),
+  out&&h('p',{class:'consent'},`Muster, an AI teammate, listens to the call. What people say is written down by Recall.ai, an outside service, and kept with this meeting. Make sure everyone on the call knows.`),
+  !info.ended&&!out&&h('p',{class:'consent'},'Muster, an AI teammate, listens to this meeting. What people say is written down and kept with the meeting. Your browser may send your speech to its maker (such as Google) to turn it into text.',!Ears.supported&&h('b',{},' This browser can\'t write down speech, so Muster won\'t hear you. Use Chrome or Edge, or type in the chat.')));
+ app.replaceChildren(h('main',{class:'lobby'+(info.ended||out?' solo':'')},!info.ended&&!out&&h('div',{class:'preview'},h('div',{class:'pv'},vid,hint,h('div',{class:'pvb'},mic,cam)),h('div',{class:'sel'},ms,cs)),form));
+ if(!info.ended&&!out){draw();if(!M.mic)get('audio');if(!M.cam)get('video')}
  (name.value?form.querySelector('.go'):name).focus()}
 
 function notice(title,text,...more){app.replaceChildren(h('main',{class:'notice'},h('h1',{},title),h('p',{},text),h('div',{class:'row'},more.filter(Boolean))))}
@@ -148,23 +131,23 @@ function state(s){const old=M.s;M.s=s;
  if((planNew||work)&&M.panel!=='work'&&innerWidth>900)panel('work');
  else if(planNew||work||s.approvals.length>old.approvals.length)M.workDot=true;
  draw();hear()}
-function hear(){if(M.s&&!M.s.endedAt)Ears.listen(M.mic,M.s.listening&&M.micOn)}
-function media(){tx({type:'media',audio:!!M.mic&&M.micOn,video:!!M.share||(!!M.cam&&M.camOn),screen:!!M.share});draw();hear()}
+function hear(){if(M.s&&!M.s.endedAt&&!M.s.external)Ears.listen(M.mic,M.s.listening&&M.micOn)}
+function media(){if(M.s.external){draw();return}tx({type:'media',audio:!!M.mic&&M.micOn,video:!!M.share||(!!M.cam&&M.camOn),screen:!!M.share});draw();hear()}
 
 // ---------- call screen ----------
 let ui={};
 function room(){
  document.title=M.s.title+' · Muster';document.body.classList.remove('offline');
  const b=(k,label,fn,cls='')=>ui[k]=h('button',{type:'button',class:'cb '+cls,onclick:fn,title:label,'aria-label':label});
- ui={};
+ ui={};const ext=M.s.external;Voice.mute(!!ext); // Muster is heard in the outside call, not here too
  const bar=h('div',{class:'bar'},
-  h('div',{class:'grp'},b('mic','Microphone',toggleMic),b('cam','Camera',toggleCam),navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&b('screen','Share your screen',toggleShare)),
+  ext?h('div',{class:'grp'},b('share','Share Muster\'s screen',()=>tx({type:'share',on:!M.s.external.sharing}))):h('div',{class:'grp'},b('mic','Microphone',toggleMic),b('cam','Camera',toggleCam),navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&b('screen','Share your screen',toggleShare)),
   h('div',{class:'grp'},b('muster','Call Muster in',()=>{if(Voice.busy||M.s.thinking||M.speaking)tx({type:'stop'});else tx({type:'summon'})},'wide')),
   h('div',{class:'grp'},['work','chat','people','notes'].map(k=>b('t-'+k,{work:'Plan and work',chat:'Chat and transcript',people:'People',notes:'Team notes'}[k],()=>panel(M.panel===k?null:k)))),
   h('div',{class:'grp'},b('leave','Leave',leave,'red')));
  app.replaceChildren(h('div',{class:'call'},
   h('header',{class:'top'},h('h1',{},M.s.title),ui.ear=h('button',{type:'button',class:'chip'}),h('span',{class:'gap'}),h('button',{type:'button',class:'chip',html:icon('link')+'<span>Copy link</span>',onclick:copy})),
-  h('div',{class:'mid'},h('div',{class:'floor'},ui.stage=h('div',{class:'stage'}),h('div',{class:'capw'},ui.cap=h('div',{class:'cap','aria-live':'polite'})),ui.crew=h('div',{class:'crew','aria-label':'Agents'})),ui.side=h('aside',{class:'side',hidden:true})),
+  h('div',{class:'mid'},h('div',{class:'floor'},ext&&(ui.out=h('div',{class:'outside','aria-live':'polite'})),ui.stage=h('div',{class:'stage'}),h('div',{class:'capw'},ui.cap=h('div',{class:'cap','aria-live':'polite'})),ui.crew=h('div',{class:'crew','aria-label':'Agents'})),ui.side=h('aside',{class:'side',hidden:true})),
   ui.knock=h('div',{class:'knocks'}),bar));
  ui.ear.onclick=()=>{if(M.me.team)tx({type:'listening',on:!M.s.listening});else toast('Someone from the team can turn this off.')};
  Voice.onStart=it=>{M.speaking=it;caption(it.who,it.text);draw()};
@@ -172,7 +155,7 @@ function room(){
  Ears.onWords((text,final)=>{if(final){M.words='';tx({type:'utterance',text})}else M.words=text;if(!M.speaking){if(text)caption('You',text);if(final||!text)capOff()}});
  Ears.onProblem(t=>toast(t,9000));
  new ResizeObserver(fit).observe(ui.stage);
- panel(innerWidth>1100?'chat':null);draw();knocks();
+ panel(innerWidth>1100?(ext?'people':'chat'):null);draw();knocks();
  if(!M.greeted){M.greeted=true;setTimeout(()=>caption('Tip','Say “Muster, join us” when you\'re ready.'),900);setTimeout(()=>{if(!M.speaking&&!M.words)ui.cap.replaceChildren()},8000)}}
 let capT;function caption(who,text){clearTimeout(capT);if(ui.cap)ui.cap.replaceChildren(h('b',{},who),' '+text)}
 function capOff(){clearTimeout(capT);capT=setTimeout(()=>{if(!M.speaking&&ui.cap)ui.cap.replaceChildren()},2200)}
@@ -185,12 +168,19 @@ async function toggleShare(){
  await call.use(M.mic,M.share||M.cam);media()}
 function leave(){
  if(!M.me.team)return bye('You\'ve left the meeting');
- const working=M.s.tasks.filter(t=>t.status==='working').length;
- dialog('Leave the meeting?',h('p',{},working?`${working===1?'One agent is':working+' agents are'} still working. They carry on either way, and the work will be on this page.`:'Ending it closes the call for everyone and writes the record.'),
+ const s=M.s,working=M.s.tasks.filter(t=>t.status==='working').length;
+ dialog('Leave the meeting?',h('p',{},s.external?'Ending it takes Muster out of the call and writes the record. The call itself carries on.':working?`${working===1?'One agent is':working+' agents are'} still working. They carry on either way, and the work will be on this page.`:'Ending it closes the call for everyone and writes the record.'),
   [h('button',{class:'btn',onclick:()=>{shut();bye('You\'ve left the meeting')}},'Just leave'),h('button',{class:'btn danger',onclick:()=>{shut();tx({type:'end'})}},'End for everyone')])}
 
+/* How Muster is getting on in the Teams or Google Meet call, and what to do about it. */
+function outside(){const x=M.s.external,t=M.me.team;if(!x||!ui.out)return;const app=x.platform;
+ const say={joining:['Muster is on its way to the call','This can take a minute.'],lobby:['Let Muster in',`Muster is waiting in the lobby. In ${app}, open the people list and admit it. If ${app} warns that it may be a bot, that's Muster.`],in:['Muster is in the call','Say “Muster, join us” in the call when you\'re ready.'],left:['Muster has left the call',x.reason||''],failed:['Muster couldn\'t join',x.reason||'']}[x.status];
+ ui.out.className='outside is-'+x.status;
+ ui.out.replaceChildren(...[h('div',{},h('b',{},say[0]),h('span',{},say[1]),!x.voice&&h('span',{class:'warn'},'Muster has no voice in outside calls until a voice key (MiniMax or ElevenLabs) is added on the server. Its words show on its video tile instead.')),
+  t&&(x.status==='left'||x.status==='failed')&&h('button',{class:'btn sm',onclick:()=>tx({type:'resend'})},'Send Muster again')].filter(Boolean))}
 function draw(){
- if(!ui.stage||!ui.stage.isConnected)return;const s=M.s;
+ if(!ui.stage||!ui.stage.isConnected)return;const s=M.s;outside();
+ if(ui.share){const on=s.external.sharing;ui.share.innerHTML=icon('screen')+`<span>${on?'Stop sharing':'Share Muster\'s screen'}</span>`;ui.share.title=on?'Stop sharing':'Share Muster\'s screen';ui.share.setAttribute('aria-label',ui.share.title);ui.share.classList.toggle('on',on);ui.share.disabled=!M.me.team||s.external.status!=='in'}
  const a=M.mic&&M.micOn,v=M.cam&&M.camOn,set=(k,html,off,on,label)=>{const x=ui[k];if(!x)return;x.innerHTML=html;x.classList.toggle('off',!!off);x.classList.toggle('on',!!on);if(label){x.title=label;x.setAttribute('aria-label',label)}};
  set('mic',icon('mic',!a),!a,0,a?'Mute':'Unmute');set('cam',icon('cam',!v),!v,0,v?'Turn camera off':'Turn camera on');set('screen',icon('screen'),0,M.share,M.share?'Stop sharing':'Share your screen');set('leave',icon('leave'));
  const busy=s.thinking||M.speaking;
@@ -204,9 +194,9 @@ function draw(){
 function tiles(){
  if(!ui.stage)return;const s=M.s,want=new Map();
  const sharer=s.people.find(p=>p.screen);
- for(const p of s.people)want.set(p.id,p);
+ const seen=s.external?[]:s.people;for(const p of seen)want.set(p.id,p);
  for(const el of[...ui.stage.children])if(el.dataset.p&&!want.has(el.dataset.p))el.remove();
- for(const p of s.people){const me=p.id===M.me.id;let el=ui.stage.querySelector(`[data-p="${p.id}"]`);
+ for(const p of seen){const me=p.id===M.me.id;let el=ui.stage.querySelector(`[data-p="${p.id}"]`);
   if(!el){el=h('div',{class:'tile','data-p':p.id},h('div',{class:'face'},initials(p.name)),h('video',{autoplay:true,playsInline:true,muted:me}),h('div',{class:'tag'}));ui.stage.append(el)}
   const vid=el.querySelector('video'),src=me?(p.video?(M.share||M.cam):null):M.streams.get(p.id);
   if(me){if(vid._t!==src){vid._t=src;vid.srcObject=src?new MediaStream([src]):null}}else if(src&&vid.srcObject!==src){vid.srcObject=src;vid.play().catch(()=>{})}
@@ -241,6 +231,7 @@ function side(fresh){
  if(k==='chat'){const log=h('div',{class:'log'},M.lines.map(lineEl)),inp=h('input',{placeholder:'Message everyone, or ask Muster',maxLength:4000,'aria-label':'Message'});
   ui.log=log;ui.side.replaceChildren(head,log,h('form',{class:'say',onsubmit:e=>{e.preventDefault();const t=inp.value.trim();if(t){tx({type:'chat',text:t});inp.value=''}}},inp,h('button',{class:'btn sm'},'Send')));log.scrollTop=log.scrollHeight}
  else if(k==='people')ui.side.replaceChildren(head,h('div',{class:'body'},M.me.team&&M.waiting.map(p=>h('div',{class:'prow'},h('span',{class:'dot'},initials(p.name)),h('span',{},p.name,h('small',{},'waiting')),h('button',{class:'btn sm',onclick:()=>tx({type:'admit',id:p.id})},'Let in'))),
+  s.external&&[h('h3',{},`In the ${s.external.platform} call`),h('p',{class:'empty'},M.me.team?'Allow the people who may agree plans and approve work by voice. Names in the call aren\'t checked, so only allow people you recognise.':'The team chooses who may agree plans and approve work by voice.'),s.external.people.length?s.external.people.map(p=>h('div',{class:'prow'},h('span',{class:'dot'},initials(p.name)),h('span',{},p.name,h('small',{},p.team?'can approve':'can talk to Muster')),M.me.team&&h('button',{class:'btn sm ghost',onclick:()=>tx({type:'trust',id:p.id,on:!p.team})},p.team?'Remove':'Allow'))):h('p',{class:'empty'},'Nobody yet.'),h('h3',{},'On this page')],
   s.people.map(p=>h('div',{class:'prow'},h('span',{class:'dot'},initials(p.name)),h('span',{},p.name+(p.id===M.me.id?' (you)':''),h('small',{},p.team?'team':'guest')))),h('div',{class:'prow'},h('span',{class:'dot m'},'M'),h('span',{},'Muster',h('small',{},s.muster==='in'?'in the conversation':'listening quietly'))),s.tasks.map(t=>h('div',{class:'prow'},h('span',{class:'dot a'},initials(t.name)),h('span',{},t.name,h('small',{},'agent, '+STAT[t.status]))))));
  else if(k==='notes'){if(!fresh)return;const ta=h('textarea',{'aria-label':'Team notes',readOnly:!M.me.team,placeholder:'What the team has already written. Muster and the agents work from this.'});ta.value=s.notes;let t;const st=h('small',{class:'saved'});
   ta.oninput=()=>{st.textContent='';clearTimeout(t);t=setTimeout(()=>{tx({type:'notes',text:ta.value});st.textContent='Saved'},700)};ui.side.replaceChildren(head,h('div',{class:'body notes'},h('p',{},'Muster and the agents read these notes before they speak or start work.'),ta,st))}
@@ -264,6 +255,7 @@ function openTask(id){const t=M.s.tasks.find(x=>x.id===id),text=M.outputs[id]||'
  const back=h('button',{class:'btn ghost',onclick:()=>{if(say.hidden){say.hidden=false;say.focus();back.textContent='Send back with this comment';return}if(!say.value.trim())return say.focus();tx({type:'review',id,ok:false,comment:say.value});shut()}},'Send back');
  const btns=[];if(M.me.team&&t.status==='review')btns.push(h('button',{class:'btn',onclick:()=>{tx({type:'review',id,ok:true});shut()}},'Approve'),back);
  if(M.me.team&&(t.status==='failed'||t.status==='interrupted'))btns.push(h('button',{class:'btn',onclick:()=>{tx({type:'retry',id});shut()}},'Start again'));
+ if(M.me.team&&text&&M.s.external&&M.s.external.status==='in')btns.push(h('button',{class:'btn ghost',onclick:()=>{tx({type:'share',on:true,id});shut()}},'Show in the call'));
  if(text)btns.push(h('button',{class:'btn ghost',onclick:()=>{const u=URL.createObjectURL(new Blob([text],{type:'text/markdown'}));h('a',{href:u,download:`${t.name} - ${t.deliverable}`.replace(/[^\w -]/g,'').slice(0,80)+'.md'}).click();setTimeout(()=>URL.revokeObjectURL(u),2000)}},'Download'));
  dialog(t.name,[h('p',{class:'ask'},h('b',{},'Task: '),t.task,t.feedback.length>0&&[h('br'),h('b',{},'Sent back with: '),t.feedback[t.feedback.length-1]]),t.status==='working'?h('p',{class:'empty'},text?'Working on a new version. This is the last one.':'Still working. The result will appear here.'):null,t.error&&h('p',{class:'err'},t.error),text&&h('article',{class:'md',html:md(text)}),say],btns,true)}
 

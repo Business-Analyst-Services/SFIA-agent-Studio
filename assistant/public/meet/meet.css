@@ -72,3 +72,6 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 @media(max-width:620px){.chip span{display:none}.chip{padding:7px}.chip.live span{display:inline}.chip.live{padding:5px 12px 5px 8px}.bar{gap:8px 10px}.grp{gap:6px}.cb{min-width:44px;height:44px;padding:0 9px}.cb.wide{min-width:0;padding:0 12px}.capw{height:88px}.cap{font-size:15px}.tag em{display:none}.muster .tag em{display:inline}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 .stage.sharing .tag em{display:none}
+/* the team's page for a Teams or Google Meet call */
+.outside{display:flex;align-items:center;gap:14px;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 16px;flex:none}.outside b,.outside span{display:block}.outside b{font:700 18px var(--display)}.outside span{color:var(--mute);font-size:14.5px}.outside .warn{color:var(--sun);margin-top:4px}.outside.is-lobby{border-color:var(--sun)}.outside.is-in{border-color:var(--accent)}.outside.is-failed,.outside.is-left{border-color:#7a2f27}.outside .btn{flex:none}
+.body>h3{font-size:15px;margin:14px 0 4px}.body>h3:first-child{margin-top:0}.cb:disabled{opacity:.5;cursor:default}
