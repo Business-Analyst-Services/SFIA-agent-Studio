@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = process.env.MUSTER_REPO_ROOT ?? resolve(here, "../..");
 export const ASSISTANT_ROOT = resolve(here, "..");
+/** Where meetings and the audit log are kept. Point it at a persistent disk when hosted. */
+export const DATA_DIR = process.env.MUSTER_DATA_DIR ?? ASSISTANT_ROOT;
 
 export interface Skill { name: string; code: string; levels: string }
 export interface Role { page: number; role: string; family: string; desc: string; titles: string; core: Skill[]; other: Skill[] }

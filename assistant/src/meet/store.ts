@@ -1,0 +1,93 @@
+// Meetings on disk: one JSON file each, so a meeting's record and its agents' work survive a restart.
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { randomInt } from "node:crypto";
+import { DATA_DIR } from "../catalog.js";
+
+export interface Line {
+  id: number;
+  at: number;
+  who: string;
+  kind: "voice" | "chat" | "muster" | "agent" | "note"; // note = something the app did, such as "Dana joined"
+  team: boolean; // said by someone who joined with the team code
+  text: string;
+}
+
+export interface Assignment { agentId: string; name: string; family: string; task: string; deliverable: string }
+export interface Plan { id: number; goal: string; assignments: Assignment[]; status: "proposed" | "agreed" | "replaced" | "rejected"; at: number; agreedBy?: string }
+
+export type TaskStatus = "working" | "review" | "approved" | "failed" | "interrupted";
+export interface Task extends Assignment {
+  id: number;
+  planId: number;
+  goal: string;
+  status: TaskStatus;
+  output: string;
+  spoken: string;     // the one line the agent says when it takes the floor
+  changedAt: number;  // when the status last changed
+  round: number;      // 1, then one more each time the room sends it back
+  feedback: string[]; // what the room asked for each time it sent the work back
+  reviewedBy?: string;
+  error?: string;
+}
+
+export interface Meeting {
+  id: string;
+  title: string;
+  notes: string; // what the team has already written, for Muster and the agents to work from
+  createdAt: number;
+  endedAt?: number;
+  listening: boolean;
+  muster: "listening" | "in"; // hears everything but quiet, or part of the conversation
+  lines: Line[];
+  plans: Plan[];
+  tasks: Task[];
+  summary: string;
+  nextId: number;
+}
+
+const dir = join(DATA_DIR, "meetings");
+mkdirSync(dir, { recursive: true });
+
+const LETTERS = "abcdefghjkmnpqrstuvwxyz";
+const letters = (n: number) => Array.from({ length: n }, () => LETTERS[randomInt(LETTERS.length)]).join("");
+export const newMeetingId = () => `${letters(3)}-${letters(4)}-${letters(3)}`;
+
+const meetings = new Map<string, Meeting>();
+for (const f of readdirSync(dir).filter(f => f.endsWith(".json"))) {
+  try {
+    const m = JSON.parse(readFileSync(join(dir, f), "utf8")) as Meeting;
+    // Work that was running when the server stopped is not re-run by itself: it may have used tools already.
+    for (const t of m.tasks) if (t.status === "working") { t.status = "interrupted"; t.changedAt = Date.now(); }
+    meetings.set(m.id, m);
+  } catch (e) { console.error(`Could not read meeting ${f}:`, e instanceof Error ? e.message : e); }
+}
+
+export const getMeeting = (id: string) => meetings.get(id);
+export const listMeetings = () => [...meetings.values()].sort((a, b) => b.createdAt - a.createdAt);
+
+export function createMeeting(title: string, notes: string): Meeting {
+  const m: Meeting = {
+    id: newMeetingId(), title, notes, createdAt: Date.now(), listening: true, muster: "listening",
+    lines: [], plans: [], tasks: [], summary: "", nextId: 1,
+  };
+  meetings.set(m.id, m);
+  writeNow(m);
+  return m;
+}
+
+const timers = new Map<string, NodeJS.Timeout>();
+function writeNow(m: Meeting) {
+  const file = join(dir, `${m.id}.json`);
+  writeFileSync(`${file}.tmp`, JSON.stringify(m));
+  renameSync(`${file}.tmp`, file);
+}
+/** Save soon. Changes that arrive together are written once. */
+export function save(m: Meeting) {
+  if (timers.has(m.id)) return;
+  timers.set(m.id, setTimeout(() => { timers.delete(m.id); writeNow(m); }, 400));
+}
+export function flush() {
+  for (const [id, t] of timers) { clearTimeout(t); writeNow(meetings.get(id)!); }
+  timers.clear();
+}

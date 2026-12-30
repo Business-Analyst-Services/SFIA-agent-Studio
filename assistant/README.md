@@ -37,6 +37,27 @@ npm run dev                 # http://localhost:3000, click Muster in the corner
 
 Agents are read from the repo's `agents/` folder. Regenerate them at another level with `python3 ../scripts/build_agents.py --level 5`.
 
+## Meetings: the call Muster joins
+
+`/meet` is a video meeting app with Muster in it. People join by link with video, audio, screen sharing, captions and chat. Try it without any keys: `npm run demo`, then open http://localhost:3000/meet (Muster follows a script there; it isn't thinking).
+
+1. **Call Muster.** Muster hears the meeting but stays quiet until someone says "Muster, join us" (or presses the button). After that, people can answer it without saying its name. "Muster, stop" or the button cuts it off.
+2. **Agree a plan.** Muster works from the team notes and the conversation, then puts a plan on screen: which of the 75 agents to bring in, one task each. If a kind of agent is needed twice, each copy gets its own name. Nothing starts until a team member says yes or presses *Agree and start*. The server checks this; it isn't left to the model.
+3. **Agents join.** Each one appears as a participant, does its task, and presents it out loud. The room approves the work or sends it back with a comment.
+4. **After the meeting.** Agents carry on when the call ends. The same link becomes the meeting's record, with the summary, transcript and work to review.
+
+**Who can do what.** People with `MUSTER_TEAM_CODE` can start meetings, let guests in, agree plans and approve work. Everyone else is a guest who waits to be let in. Guests can talk to Muster, but can't approve anything. Names are typed in, not verified, so approvals rest on keeping the team code within the team.
+
+**Speech.** Each person's browser turns their own speech into text (use Chrome or Edge; Safari has not been tested). Chrome sends that audio to Google to do it. Firefox users can be seen and heard, but have to type to Muster.
+
+**Limits.** Up to 8 people, because video goes directly between browsers. Run one copy of the server only: live meetings are held in its memory. A restart drops calls for a few seconds, then browsers reconnect; agents that were working stop, and a team member can start them again. Pending requests to use an outside tool are lost on restart. Meetings are kept until someone deletes the files in `MUSTER_DATA_DIR/meetings`. There is no spend cap in the app, so set one in the Claude Console.
+
+**Models.** Muster uses `MUSTER_MEET_MODEL` (default `claude-opus-5-6`, which needs 30-day data retention on your Claude account), and agents use `MUSTER_AGENT_MODEL`. If a safety check declines a request, the API retries it on a fallback model.
+
+### Put it online
+
+[`render.yaml`](../render.yaml) sets everything up on Render: choose **New > Blueprint**, pick this repository, and fill in the values it asks for. Any host that runs one always-on container with WebSockets, HTTPS and a persistent disk works too. Browsers only allow cameras and microphones over HTTPS.
+
 ## Connect the channels
 
 Each channel starts automatically once its variables are set in `.env`.
@@ -81,6 +102,8 @@ Any container host works (Azure App Service, AWS App Runner, Fly.io, Cloud Run).
 | `src/mcp.ts`, `config/mcp-servers.json` | MCP connections and tool risk classes |
 | `src/approvals.ts` | Pending actions and their approval or rejection |
 | `src/channels/*` | Web, webhook, Slack, Teams and Gmail adapters |
+| `src/meet/*`, `public/meet/*` | The meeting room: call set-up, Muster in the call, saved meetings, and the page itself |
+| `src/demo.ts`, `src/fake-claude.ts` | A scripted stand-in for Claude, for tests and offline demos |
 | `public/muster.js` | Embeddable web widget with the Muster character |
 
 ## Limits to know

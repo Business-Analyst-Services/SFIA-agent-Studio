@@ -17,7 +17,7 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use("/", express.static(join(ASSISTANT_ROOT, "public")));
+app.use("/", express.static(join(ASSISTANT_ROOT, "public"), { redirect: false }));
 
 interface WebEvent { type: "say" | "approval"; text: string; approvalId?: string; at: number }
 const inbox = new Map<string, WebEvent[]>();
