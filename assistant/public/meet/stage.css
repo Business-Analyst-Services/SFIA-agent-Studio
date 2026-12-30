@@ -1,0 +1,12 @@
+/* Drawn at 1280 x 720 and seen as a small tile, so everything is large. */
+body{overflow:hidden}#stage{position:fixed;inset:0;display:flex;flex-direction:column;padding:28px 36px 24px}
+.show{flex:1;min-height:0;display:grid;grid-template-columns:1fr;gap:32px;align-items:center}.show.split{grid-template-columns:400px 1fr}
+.dog{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:28px;background:linear-gradient(#0d2a33,#1d5a52 52%,#d98a3f 79%,#5a6b3a 79.5%,#3f5231);overflow:hidden}
+.dog img{position:absolute;bottom:8%;height:80%;max-width:100%;object-fit:contain}.dog img.open{visibility:hidden}.dog.talk{box-shadow:0 0 0 6px var(--sun)}
+.dog.talk.gape img.open{visibility:visible}.dog.talk.gape img.shut{visibility:hidden}
+.dog p{position:absolute;bottom:14px;margin:0;background:rgba(5,14,12,.82);border-radius:10px;padding:4px 16px;font-size:24px;font-weight:600}
+.side2{min-width:0;max-height:100%;overflow:hidden}.side2 h1{font-size:38px;margin-bottom:8px}.side2>p{font-size:25px;color:var(--mute)}
+.side2 ul{list-style:none;margin:14px 0 0;padding:0}.side2 li{border-top:1px solid var(--line);padding:9px 0;font-size:25px;line-height:1.3}.side2 li b{margin-right:10px}.side2 li span{color:var(--mute)}.side2 li.talk b{color:var(--sun)}
+.words{flex:none;min-height:96px;margin-top:18px;display:grid;place-items:center;text-align:center;font-size:30px;line-height:1.35}.words b{color:var(--sun)}
+.paper{flex:1;min-height:0;overflow:hidden;font-size:24px}.paper .md{max-width:1100px;margin:0 auto}.paper .md h2{font-size:34px}.paper .md h3{font-size:29px}.paper .md table{font-size:22px}
+.head{display:flex;gap:16px;align-items:baseline;max-width:1100px;width:100%;margin:0 auto 14px;font-size:24px;color:var(--mute)}.head b{color:var(--sun)}

@@ -25,5 +25,11 @@ services:
         sync: false
       - key: CLOUDFLARE_TURN_API_TOKEN
         sync: false
+      - key: RECALL_API_KEY            # sends Muster to Teams and Google Meet calls
+        sync: false
+      - key: RECALL_REGION             # such as us-west-2 or ap-northeast-1; must match the Recall.ai account
+        sync: false
+      - key: MINIMAX_API_KEY           # Muster's voice; needed for it to be heard in Teams and Google Meet
+        sync: false
       - key: MUSTER_WEB_TOKEN          # protects the chat widget's API, which would otherwise be open to anyone
         generateValue: true

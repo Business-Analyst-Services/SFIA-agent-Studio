@@ -93,7 +93,9 @@ function situation(m: Meeting): string {
   const plan = p ? `Plan (${p.status}${p.agreedBy ? ` by ${p.agreedBy}` : ""}): ${p.goal}\n${p.assignments.map(a => `- ${a.name}: ${a.task} -> ${a.deliverable}`).join("\n")}` : "No plan yet.";
   const label: Record<Task["status"], string> = { working: "working now", review: "finished, waiting for the room to review", approved: "approved", failed: "failed", interrupted: "stopped by a restart, needs restarting on screen" };
   const tasks = m.tasks.map(t => `- task ${t.id}, ${t.name}: ${t.deliverable} (${label[t.status]}${t.error ? `: ${t.error}` : ""})`).join("\n");
-  return `${plan}\n\nAgents' work:\n${tasks || "None yet."}`;
+  const x = m.external;
+  const where = x ? `This meeting is a ${x.platform} call, and you are a guest in it. People there see your plan on your video tile. The buttons to agree and approve are on the Muster page the team has open. Someone in the call only counts as (team) once a team member has allowed them on that page.\n\n` : "";
+  return `${where}${plan}\n\nAgents' work:\n${tasks || "None yet."}`;
 }
 
 export class Muster {

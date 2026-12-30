@@ -11,8 +11,9 @@ import { listPending, resolveApproval, type PendingAction } from "../approvals.j
 import { audit } from "../audit.js";
 import { Muster, currentPlan, type Stage } from "./brain.js";
 import { asksToStop, isEcho, isSameSpeech } from "./hearing.js";
-import { getClip, iceServers, synthesise } from "./services.js";
-import { createMeeting, getMeeting, listMeetings, save, type Line, type Meeting, type Task } from "./store.js";
+import { Bridge, isActive, keyOk, makeCall, parseCallLink, publicUrl, readEvent, setupProblem, type CallEvent } from "./external.js";
+import { getClip, hasVoice, iceServers, synthesise } from "./services.js";
+import { createMeeting, getMeeting, listMeetings, save, type Caller, type Line, type Meeting, type Task } from "./store.js";
 
 const MAX_PEOPLE = 8; // every browser sends video to every other one, so larger rooms would strain home connections
 const MAX_NOTES = 60_000;
@@ -42,18 +43,35 @@ class Room implements Stage {
   passes = new Map<string, string>(); // guests already let in, so a dropped connection doesn't send them back to the lobby
   approvals = new Map<string, { action: PendingAction; taskId: number }>();
   muster: Muster;
+  bridge?: Bridge;               // set when the meeting is a Teams or Google Meet call
+  stages = new Set<WebSocket>(); // Muster's own pages inside that call
+  private events: string[] = [];
   private spoken: { text: string; at: number }[] = [];
   private voice: Promise<void> = Promise.resolve();
   private hushes = 0;
 
-  constructor(public m: Meeting) { this.muster = new Muster(this); }
+  constructor(public m: Meeting) {
+    this.muster = new Muster(this);
+    if (m.external) this.bridge = new Bridge({ m, sync: () => this.sync(), note: t => void this.line("note", "", t), finish: by => this.finish(by) });
+  }
 
-  occupied() { return this.people.size > 0; }
+  occupied() { return this.people.size > 0 || this.m.external?.status === "in"; }
   all(msg: Msg) { for (const p of this.people.values()) send(p.ws, msg); }
+  /** Muster's pages in the outside call only need what they show and say. */
+  stage(msg: Msg) { for (const ws of this.stages) send(ws, msg); }
+  stageView() {
+    const { title, listening, muster, thinking, plan, tasks, endedAt } = this.view();
+    return { title, listening, muster, thinking, plan, tasks, endedAt, showing: this.m.external?.showing ?? null };
+  }
+  openStage(ws: WebSocket) {
+    this.stages.add(ws);
+    send(ws, { type: "welcome", state: this.stageView(), outputs: Object.fromEntries(this.m.tasks.map(t => [t.id, t.output])) });
+  }
 
   view() {
-    const m = this.m;
+    const m = this.m, x = m.external;
     return {
+      external: x ? { platform: x.platform, url: x.url, status: x.status, reason: x.reason, sharing: x.sharing, showing: x.showing, voice: hasVoice(), people: x.people.filter(p => p.here) } : null,
       id: m.id, title: m.title, notes: m.notes, createdAt: m.createdAt, endedAt: m.endedAt, listening: m.listening, summary: m.summary,
       muster: m.muster, thinking: this.muster.thinking, plan: currentPlan(m) ?? null,
       tasks: m.tasks.map(({ output: _output, ...t }) => t),
@@ -65,6 +83,7 @@ class Room implements Stage {
     const live = new Set(listPending().map(a => a.id));
     for (const id of this.approvals.keys()) if (!live.has(id)) this.approvals.delete(id);
     this.all({ type: "state", state: this.view() });
+    this.stage({ type: "state", state: this.stageView() });
     for (const p of this.people.values()) if (p.team) send(p.ws, { type: "waiting", people: [...this.waiting.values()].map(w => ({ id: w.id, name: w.name })) });
   }
 
@@ -80,11 +99,11 @@ class Room implements Stage {
   speak(who: string, text: string, taskId?: number) {
     this.spoken = [...this.spoken.filter(s => s.at > Date.now() - 45_000), { text, at: Date.now() }];
     if (!this.occupied()) return;
-    const clip = who === "Muster" ? synthesise(text) : Promise.resolve(undefined), at = this.hushes;
-    this.voice = this.voice.then(async () => { const audio = await clip; if (at === this.hushes) this.all({ type: "speak", who, text, taskId, audio }); });
+    const clip = who === "Muster" || this.m.external ? synthesise(text, who) : Promise.resolve(undefined), at = this.hushes;
+    this.voice = this.voice.then(async () => { const audio = await clip; if (at !== this.hushes) return; this.all({ type: "speak", who, text, taskId, audio }); this.stage({ type: "speak", who, text, taskId, audio }); });
   }
-  hush() { this.hushes++; this.all({ type: "hush" }); }
-  sendOutput(t: Task) { this.all({ type: "output", taskId: t.id, output: t.output }); }
+  hush() { this.hushes++; this.all({ type: "hush" }); this.stage({ type: "hush" }); }
+  sendOutput(t: Task) { const msg = { type: "output", taskId: t.id, output: t.output }; this.all(msg); this.stage(msg); }
   askApproval(action: PendingAction, t: Task) { this.approvals.set(action.id, { action, taskId: t.id }); this.sync(); }
 
   /** Two people never share a name in one meeting, so nobody can speak as someone else. */
@@ -104,7 +123,7 @@ class Room implements Stage {
     if (this.people.size >= MAX_PEOPLE && !this.m.endedAt) { send(p.ws, { type: "refused", reason: `This meeting is full. Up to ${MAX_PEOPLE} people can join.` }); p.ws.close(); return; }
     p.name = this.passes.get(p.pass) ?? this.freeName(p.name, p.team);
     this.passes.set(p.pass, p.name);
-    const others = [...this.people.keys()];
+    const others = this.m.external ? [] : [...this.people.keys()]; // in an outside call, people see and hear each other there
     this.people.set(p.id, p);
     send(p.ws, {
       type: "welcome", you: { id: p.id, name: p.name, team: p.team, pass: p.pass }, call: others, ice, state: this.view(),
@@ -124,7 +143,45 @@ class Room implements Stage {
     this.sync();
   }
 
-  heard(p: Person, text: string) {
+  /** Who this is in the outside call. Two people there never share a name, or take a team member's. */
+  caller(e: CallEvent): Caller {
+    const x = this.m.external!, known = x.people.find(p => p.id === e.personId);
+    if (known) { if (e.kind !== "went") known.here = true; return known; }
+    const suffix = x.platform === "Microsoft Teams" ? "Teams" : "Meet";
+    const taken = (n: string) => this.freeName(n, false) !== n || x.people.some(p => (p.here || p.team) && p.name.toLowerCase() === n.toLowerCase());
+    let name = e.name, n = 2;
+    if (taken(name)) name = `${e.name} (${suffix})`;
+    while (taken(name)) name = `${e.name} (${suffix} ${n++})`;
+    const c: Caller = { id: e.personId, name, team: false, here: true };
+    x.people.push(c);
+    return c;
+  }
+  fromCall(e: CallEvent) {
+    if (this.m.endedAt || this.events.includes(e.key)) return; // Recall.ai sends an event again if our answer was slow
+    this.events = [...this.events.slice(-99), e.key];
+    if (/^muster$/i.test(e.name)) return; // Muster itself
+    const before = this.m.external!.people.length, c = this.caller(e);
+    if (e.kind === "went") c.here = false;
+    if (e.kind === "came" || e.kind === "went" || this.m.external!.people.length !== before) { save(this.m); this.sync(); }
+    if (e.kind === "said") this.heard(c, e.text);
+    if (e.kind === "typed" && e.text && this.m.listening) this.muster.heard(this.line("chat", c.name, e.text, c.team));
+  }
+
+  async finish(by: string) {
+    const m = this.m;
+    if (m.endedAt) return;
+    this.muster.stop();
+    m.endedAt = Date.now(); m.muster = "listening";
+    this.line("note", "", by ? `${by} ended the meeting` : "The call ended");
+    audit("meet.ended", { meeting: m.id, by: by || "the call" });
+    if (isActive(m.external)) void this.bridge!.leave();
+    for (const w of this.waiting.values()) { send(w.ws, { type: "refused", reason: "The meeting has ended." }); w.ws.close(); }
+    for (const g of this.people.values()) if (!g.team) { send(g.ws, { type: "refused", reason: "The meeting has ended." }); g.ws.close(); }
+    this.sync();
+    await this.muster.wrapUp();
+  }
+
+  heard(p: { name: string; team: boolean }, text: string) {
     if (!text || !this.m.listening) return;
     if (asksToStop(text)) { this.line("voice", p.name, text, p.team); if (this.muster.thinking || this.spoken.some(s => s.at > Date.now() - 20_000)) this.muster.stop(); return; }
     if (isEcho(text, this.spoken.filter(s => s.at > Date.now() - 45_000).map(s => s.text))) return;
@@ -158,15 +215,21 @@ class Room implements Stage {
       await resolveApproval(id, msg.ok === true, p.name);
       return;
     }
-    if (msg.type === "end" && !m.endedAt) {
-      this.muster.stop();
-      m.endedAt = Date.now(); m.muster = "listening";
-      this.line("note", "", `${p.name} ended the meeting`);
-      audit("meet.ended", { meeting: m.id, by: p.name });
-      for (const w of this.waiting.values()) { send(w.ws, { type: "refused", reason: "The meeting has ended." }); w.ws.close(); }
-      for (const g of this.people.values()) if (!g.team) { send(g.ws, { type: "refused", reason: "The meeting has ended." }); g.ws.close(); }
-      this.sync();
-      await this.muster.wrapUp();
+    if (msg.type === "end") return this.finish(p.name);
+    const x = m.external;
+    if (!x || !this.bridge || m.endedAt) return;
+    if (msg.type === "trust") {
+      const c = x.people.find(q => q.id === str(msg.id, 60));
+      if (!c) return;
+      c.team = msg.on === true;
+      audit("meet.trust", { meeting: m.id, name: c.name, on: c.team, by: p.name });
+      this.line("note", "", `${p.name} ${c.team ? "let" : "no longer lets"} ${c.name} agree plans and approve work`);
+      return this.sync();
+    }
+    if (msg.type === "resend" && !isActive(x)) return void this.bridge.send();
+    if (msg.type === "share") {
+      if (msg.id !== undefined) { x.showing = m.tasks.find(t => t.id === Number(msg.id))?.id; this.sync(); }
+      return this.bridge.share(msg.on === true);
     }
   }
 }
@@ -184,6 +247,7 @@ export function mountMeet(app: Express) {
   app.use("/crew", express.static(join(REPO_ROOT, "site"), { index: false, extensions: [], maxAge: "1h" }));
   app.use("/meet-assets", express.static(join(ASSISTANT_ROOT, "public/meet"), { index: false }));
   app.get(["/meet", "/meet/:id"], (_req, res) => res.sendFile(page));
+  app.get("/meet/:id/stage", (_req, res) => res.sendFile(join(ASSISTANT_ROOT, "public/meet/stage.html")));
 
   const guard = (req: Request, res: Response): boolean => {
     const ip = req.ip ?? "";
@@ -198,8 +262,12 @@ export function mountMeet(app: Express) {
   });
   app.post("/api/meet", (req, res) => {
     if (!guard(req, res)) return;
-    const m = createMeeting(str(req.body?.title, 120) || "Team meeting", typeof req.body?.notes === "string" ? req.body.notes.slice(0, MAX_NOTES) : "");
-    audit("meet.created", { meeting: m.id, title: m.title });
+    const pasted = str(req.body?.link, 5000), call = parseCallLink(pasted), problem = pasted ? setupProblem() : null;
+    if (pasted && !call) return void res.status(400).json({ error: "That isn't a Microsoft Teams or Google Meet link. Copy the join link from the invitation." });
+    if (problem) return void res.status(400).json({ error: problem });
+    const m = createMeeting(str(req.body?.title, 120) || "Team meeting", typeof req.body?.notes === "string" ? req.body.notes.slice(0, MAX_NOTES) : "", call ? makeCall(call.url, call.platform, publicUrl(req.get("host") ?? "")) : undefined);
+    audit("meet.created", { meeting: m.id, title: m.title, platform: call?.platform });
+    if (call) void roomFor(m.id)!.bridge!.send();
     res.json({ id: m.id });
   });
   app.get("/api/meet/voice/:clip", (req, res) => {
@@ -207,11 +275,21 @@ export function mountMeet(app: Express) {
     if (!clip) return void res.sendStatus(404);
     res.type("audio/mpeg").send(clip);
   });
+  // What Recall.ai hears in the outside call. The token is this meeting's own key.
+  app.post("/api/meet/:id/recall", (req, res) => {
+    const m = getMeeting(String(req.params.id));
+    if (!m || !keyOk(m.external, req.query.token)) return void res.sendStatus(404);
+    res.sendStatus(200);
+    const e = readEvent(req.body);
+    if (e) roomFor(m.id)!.fromCall(e);
+  });
+  // Calls that were running when the server stopped.
+  for (const m of listMeetings()) if (!m.endedAt && isActive(m.external)) roomFor(m.id);
   // The lobby needs to know whether the link works, before anyone joins. The title is only shown to people who are let in.
   app.get("/api/meet/:id", (req, res) => {
     const m = getMeeting(String(req.params.id));
     if (!m) return void res.status(404).json({ error: "No meeting has that link." });
-    res.json({ ended: Boolean(m.endedAt), codeNeeded: Boolean(teamCode()) });
+    res.json({ ended: Boolean(m.endedAt), codeNeeded: Boolean(teamCode()), platform: m.external?.platform ?? null });
   });
 }
 
@@ -233,7 +311,13 @@ export function attachMeet(server: Server) {
       try { msg = JSON.parse(String(raw)) as Msg; } catch { return; }
       try {
         if (person && room) { if (room.people.has(person.id)) await room.on(person, msg); return; }
-        if (msg.type !== "join") return;
+        if (msg.type === "stage" && !room) {
+          const r = roomFor(str(msg.meeting, 20));
+          if (!r || !keyOk(r.m.external, msg.key)) return refuse("This page only works inside Muster's own call.");
+          clearTimeout(greet); room = r;
+          return r.openStage(ws);
+        }
+        if (msg.type !== "join" || room) return;
         if (closed()) return refuse("Meetings are off until MUSTER_TEAM_CODE is set on the server.");
         room = roomFor(str(msg.meeting, 20));
         if (!room) return refuse("No meeting has that link.");
@@ -256,7 +340,7 @@ export function attachMeet(server: Server) {
         send(ws, { type: "problem", text: e instanceof Error ? e.message : String(e) });
       }
     });
-    ws.on("close", () => { clearInterval(ping); clearTimeout(greet); if (person && room) room.left(person); });
+    ws.on("close", () => { clearInterval(ping); clearTimeout(greet); room?.stages.delete(ws); if (person && room) room.left(person); });
     ws.on("error", () => ws.terminate());
   });
 }

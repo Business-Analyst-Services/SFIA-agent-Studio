@@ -31,6 +31,22 @@ export interface Task extends Assignment {
   error?: string;
 }
 
+/** Someone in the outside call. `team` is set when a team member says this person may agree plans and approve work. */
+export interface Caller { id: string; name: string; team: boolean; here: boolean }
+/** Set when the meeting happens in Teams or Google Meet and Muster joins it there. */
+export interface ExternalCall {
+  url: string;
+  platform: "Microsoft Teams" | "Google Meet";
+  base: string;    // this server's public address
+  key: string;     // lets Recall.ai's bot open the stage page and send us what it hears
+  botId?: string;
+  status: "joining" | "lobby" | "in" | "left" | "failed";
+  reason?: string; // why it left or failed, in plain words
+  people: Caller[];
+  sharing: boolean;
+  showing?: number; // the task whose output is on Muster's shared screen
+}
+
 export interface Meeting {
   id: string;
   title: string;
@@ -43,6 +59,7 @@ export interface Meeting {
   plans: Plan[];
   tasks: Task[];
   summary: string;
+  external?: ExternalCall;
   nextId: number;
 }
 
@@ -66,10 +83,10 @@ for (const f of readdirSync(dir).filter(f => f.endsWith(".json"))) {
 export const getMeeting = (id: string) => meetings.get(id);
 export const listMeetings = () => [...meetings.values()].sort((a, b) => b.createdAt - a.createdAt);
 
-export function createMeeting(title: string, notes: string): Meeting {
+export function createMeeting(title: string, notes: string, external?: ExternalCall): Meeting {
   const m: Meeting = {
     id: newMeetingId(), title, notes, createdAt: Date.now(), listening: true, muster: "listening",
-    lines: [], plans: [], tasks: [], summary: "", nextId: 1,
+    lines: [], plans: [], tasks: [], summary: "", external, nextId: 1,
   };
   meetings.set(m.id, m);
   writeNow(m);
