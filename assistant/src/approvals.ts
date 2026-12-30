@@ -20,6 +20,8 @@ export interface PendingAction {
   createdAt: number;
   notifier: Notifier;
   requestedBy: string;
+  /** Called once a person has decided, with what happened. */
+  settled?: (result: string) => void;
 }
 
 const pending = new Map<string, PendingAction>();
@@ -41,19 +43,22 @@ export async function resolveApproval(id: string, approved: boolean, approver: s
   const a = pending.get(id);
   if (!a) return `No pending action with id ${id}. It may already have been handled.`;
   pending.delete(id);
-  if (Date.now() - a.createdAt > TTL) return `Action ${id} expired. Ask again if it's still needed.`;
+  if (Date.now() - a.createdAt > TTL) { a.settled?.("The request expired."); return `Action ${id} expired. Ask again if it's still needed.`; }
   audit(approved ? "approval.granted" : "approval.rejected", { id, approver, agent: a.agentId, tool: a.tool.exposedName });
   if (!approved) {
+    a.settled?.(`REJECTED by ${approver}. Don't try it again.`);
     await a.notifier.say(`Okay, I won't run *${a.tool.name}* (${a.agentId}). Rejected by ${approver}.`);
     return "Rejected.";
   }
   try {
     const result = await callTool(a.tool, a.input);
     audit("tool.executed", { id, agent: a.agentId, tool: a.tool.exposedName, approved_by: approver });
+    a.settled?.(`Approved by ${approver} and run. Result:\n${result}`);
     await a.notifier.say(`Done! ${approver} approved *${a.tool.name}* for the ${a.agentId} agent.\n\n${result.slice(0, 1500)}`);
     return "Approved and executed.";
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    a.settled?.(`Approved by ${approver}, but it failed: ${msg}`);
     await a.notifier.say(`I tried *${a.tool.name}* after approval, but it failed: ${msg}`);
     return `Failed: ${msg}`;
   }

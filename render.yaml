@@ -31,5 +31,9 @@ services:
         sync: false
       - key: MINIMAX_API_KEY           # Muster's voice; needed for it to be heard in Teams and Google Meet
         sync: false
+      - key: MUSTER_GITHUB_TOKEN       # lets agents save software they build; a fine-grained token for one private repository
+        sync: false
+      - key: MUSTER_BUILD_REPO         # that repository, as owner/name
+        sync: false
       - key: MUSTER_WEB_TOKEN          # protects the chat widget's API, which would otherwise be open to anyone
         generateValue: true

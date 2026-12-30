@@ -68,6 +68,22 @@ function muster(prompt: string, result: string | null): Block[] {
   return [toolUse("stay_quiet", {})];
 }
 
+/** Sends a finished message the way the streaming API does. */
+export function sendStream(res: http.ServerResponse, msg: { content: unknown[]; stop_reason: string | null }) {
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  const ev = (type: string, d: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`);
+  ev("message_start", { message: { ...msg, content: [], stop_reason: null } });
+  (msg.content as Block[]).forEach((b, index) => {
+    ev("content_block_start", { index, content_block: b.type === "text" ? { type: "text", text: "" } : { ...b, input: {} } });
+    if (b.type === "text") for (const w of b.text!.match(/\S+\s*/g) ?? []) ev("content_block_delta", { index, delta: { type: "text_delta", text: w } });
+    else ev("content_block_delta", { index, delta: { type: "input_json_delta", partial_json: JSON.stringify(b.input) } });
+    ev("content_block_stop", { index });
+  });
+  ev("message_delta", { delta: { stop_reason: msg.stop_reason, stop_sequence: null }, usage: { output_tokens: 1 } });
+  ev("message_stop", {});
+  res.end();
+}
+
 export function fakeClaude(agentDelayMs = 0) {
   const seen: string[] = [];
   const server = http.createServer((req, res) => {
@@ -87,18 +103,7 @@ export function fakeClaude(agentDelayMs = 0) {
       const base = { id: "msg_fake", type: "message", role: "assistant", model: r.model, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
       setTimeout(() => {
         if (!r.stream) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ ...base, content, stop_reason: stop })); return; }
-        res.writeHead(200, { "content-type": "text/event-stream" });
-        const ev = (type: string, d: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`);
-        ev("message_start", { message: { ...base, content: [], stop_reason: null } });
-        content.forEach((b, index) => {
-          ev("content_block_start", { index, content_block: b.type === "text" ? { type: "text", text: "" } : { ...b, input: {} } });
-          if (b.type === "text") for (const w of b.text!.match(/\S+\s*/g) ?? []) ev("content_block_delta", { index, delta: { type: "text_delta", text: w } });
-          else ev("content_block_delta", { index, delta: { type: "input_json_delta", partial_json: JSON.stringify(b.input) } });
-          ev("content_block_stop", { index });
-        });
-        ev("message_delta", { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 1 } });
-        ev("message_stop", {});
-        res.end();
+        sendStream(res, { ...base, content, stop_reason: stop });
       }, delay);
     });
   });

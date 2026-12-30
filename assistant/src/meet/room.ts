@@ -73,8 +73,8 @@ class Room implements Stage {
     return {
       external: x ? { platform: x.platform, url: x.url, status: x.status, reason: x.reason, sharing: x.sharing, showing: x.showing, voice: hasVoice(), people: x.people.filter(p => p.here) } : null,
       id: m.id, title: m.title, notes: m.notes, createdAt: m.createdAt, endedAt: m.endedAt, listening: m.listening, summary: m.summary,
-      muster: m.muster, thinking: this.muster.thinking, plan: currentPlan(m) ?? null,
-      tasks: m.tasks.map(({ output: _output, ...t }) => t),
+      muster: m.muster, site: m.site ?? null, thinking: this.muster.thinking, plan: currentPlan(m) ?? null,
+      tasks: m.tasks.map(({ output: _output, sessionId: _session, ...t }) => t),
       people: [...this.people.values()].map(({ id, name, team, audio, video, screen }) => ({ id, name, team, audio, video, screen })),
       approvals: [...this.approvals.values()].map(({ action: a, taskId }) => ({ id: a.id, taskId, tool: a.tool.name, risk: a.tool.risk, input: JSON.stringify(a.input, null, 2).slice(0, 2000) })),
     };
@@ -208,6 +208,7 @@ class Room implements Stage {
     if (msg.type === "plan") { if (msg.ok === true) this.muster.agree(Number(msg.id), p.name); else this.muster.reject(Number(msg.id), p.name); return; }
     if (msg.type === "review") return this.muster.review(Number(msg.id), msg.ok === true, str(msg.comment, 4000), p.name);
     if (msg.type === "retry") return this.muster.retry(Number(msg.id), p.name);
+    if (msg.type === "golive") return this.muster.delivery.goLive(str(msg.sha, 64), p.name);
     if (msg.type === "approval") {
       const id = str(msg.id, 20);
       if (!this.approvals.has(id)) return; // only this meeting's own requests
@@ -283,8 +284,8 @@ export function mountMeet(app: Express) {
     const e = readEvent(req.body);
     if (e) roomFor(m.id)!.fromCall(e);
   });
-  // Calls that were running when the server stopped.
-  for (const m of listMeetings()) if (!m.endedAt && isActive(m.external)) roomFor(m.id);
+  // Calls that were running when the server stopped, and software that was on its way up.
+  for (const m of listMeetings()) if ((!m.endedAt && isActive(m.external)) || m.site?.preview === "waiting" || m.site?.live?.state === "waiting") roomFor(m.id);
   // The lobby needs to know whether the link works, before anyone joins. The title is only shown to people who are let in.
   app.get("/api/meet/:id", (req, res) => {
     const m = getMeeting(String(req.params.id));

@@ -13,7 +13,7 @@ export interface Line {
   text: string;
 }
 
-export interface Assignment { agentId: string; name: string; family: string; task: string; deliverable: string }
+export interface Assignment { agentId: string; name: string; family: string; task: string; deliverable: string; build?: boolean } // build = makes working software, not a document
 export interface Plan { id: number; goal: string; assignments: Assignment[]; status: "proposed" | "agreed" | "replaced" | "rejected"; at: number; agreedBy?: string }
 
 export type TaskStatus = "working" | "review" | "approved" | "failed" | "interrupted";
@@ -29,6 +29,8 @@ export interface Task extends Assignment {
   feedback: string[]; // what the room asked for each time it sent the work back
   reviewedBy?: string;
   error?: string;
+  step?: string;      // what a build is doing right now
+  sessionId?: string; // the build's workspace, so a restart can pick it up
 }
 
 /** Someone in the outside call. `team` is set when a team member says this person may agree plans and approve work. */
@@ -47,6 +49,14 @@ export interface ExternalCall {
   showing?: number; // the task whose output is on Muster's shared screen
 }
 
+/** The software this meeting's agents built. `sha` is the exact version people see on the preview. */
+export interface Site {
+  n: number; repo: string; branch: string; pr: { number: number; url: string }; title: string;
+  sha: string; at: number;
+  preview: "waiting" | "ready" | "failed" | "none"; previewUrl?: string;
+  live?: { sha: string; by: string; at: number; state: "waiting" | "ready" | "failed" | "none"; url?: string };
+}
+
 export interface Meeting {
   id: string;
   title: string;
@@ -60,6 +70,7 @@ export interface Meeting {
   tasks: Task[];
   summary: string;
   external?: ExternalCall;
+  site?: Site;
   nextId: number;
 }
 
@@ -75,7 +86,7 @@ for (const f of readdirSync(dir).filter(f => f.endsWith(".json"))) {
   try {
     const m = JSON.parse(readFileSync(join(dir, f), "utf8")) as Meeting;
     // Work that was running when the server stopped is not re-run by itself: it may have used tools already.
-    for (const t of m.tasks) if (t.status === "working") { t.status = "interrupted"; t.changedAt = Date.now(); }
+    for (const t of m.tasks) if (t.status === "working") { t.status = "interrupted"; t.step = undefined; t.changedAt = Date.now(); }
     meetings.set(m.id, m);
   } catch (e) { console.error(`Could not read meeting ${f}:`, e instanceof Error ? e.message : e); }
 }
