@@ -46,6 +46,8 @@ Agents are read from the repo's `agents/` folder. Regenerate them at another lev
 3. **Agents join.** Each one appears as a participant, does its task, and presents it out loud. The room approves the work or sends it back with a comment.
 4. **After the meeting.** Agents carry on when the call ends. The same link becomes the meeting's record, with the summary, transcript and work to review.
 
+**How the work is laid out.** Each agent writes to the format of the output it is handing over: a details line, headline tiles, tables with coloured statuses, flows, boards, scenarios and callouts. `data/output-formats.json` holds the shape of 500 outputs across the 75 agents. It was made from the output mockups deck with `scripts/extract_output_formats.py`, which leaves out the deck's made-up content. `src/meet/formats.ts` tells an agent how to write the blocks, and `public/meet/md.js` draws them. An output is still plain Markdown when downloaded.
+
 **Who can do what.** People with `MUSTER_TEAM_CODE` can start meetings, let guests in, agree plans and approve work. Everyone else is a guest who waits to be let in. Guests can talk to Muster, but can't approve anything. Names are typed in, not verified, so approvals rest on keeping the team code within the team.
 
 **Speech.** Each person's browser turns their own speech into text (use Chrome or Edge; Safari has not been tested). Chrome sends that audio to Google to do it. Firefox users can be seen and heard, but have to type to Muster.

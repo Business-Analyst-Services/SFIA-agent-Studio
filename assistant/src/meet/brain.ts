@@ -6,6 +6,7 @@ import { runAgent } from "../agent-runner.js";
 import type { PendingAction } from "../approvals.js";
 import { audit } from "../audit.js";
 import { domainBrief } from "../domain.js";
+import { formatGuide } from "./formats.js";
 import { callsMuster, takeSentences } from "./hearing.js";
 import { save, type Assignment, type Line, type Meeting, type Plan, type Task } from "./store.js";
 
@@ -309,7 +310,10 @@ export class Muster {
     ].filter(Boolean).join("\n\n");
     const task = `${t.task}\n\nHand over: ${t.deliverable}.
 Write the finished work itself in Markdown, ready for the room to read. It can be as long as the work needs. Don't invent facts: list anything the notes and transcript don't settle as an open question.
-Begin with one line in this form, which you will say out loud when you present: SPOKEN: <one plain sentence, under 25 words, on what you made and what the room should check>`;
+
+${formatGuide(t.agentId)}
+
+Begin your reply, before the title, with one line in this form, which you will say out loud when you present: SPOKEN: <one plain sentence, under 25 words, on what you made and what the room should check>`;
     try {
       const r = await runAgent(catalog.agents.get(t.agentId)!, task, context, {
         say: async text => { stage.line("agent", t.name, text); },

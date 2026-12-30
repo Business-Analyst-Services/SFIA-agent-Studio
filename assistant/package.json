@@ -10,7 +10,7 @@
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx src/selftest.ts && tsx src/meet-selftest.ts && tsx src/external-selftest.ts",
+    "test": "tsx src/selftest.ts && tsx src/formats-selftest.ts && tsx src/meet-selftest.ts && tsx src/external-selftest.ts",
     "demo": "tsx src/demo.ts"
   },
   "engines": {

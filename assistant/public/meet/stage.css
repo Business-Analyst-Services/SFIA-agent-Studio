@@ -10,3 +10,4 @@ body{overflow:hidden}#stage{position:fixed;inset:0;display:flex;flex-direction:c
 .words{flex:none;min-height:96px;margin-top:18px;display:grid;place-items:center;text-align:center;font-size:30px;line-height:1.35}.words b{color:var(--sun)}
 .paper{flex:1;min-height:0;overflow:hidden;font-size:24px}.paper .md{max-width:1100px;margin:0 auto}.paper .md h2{font-size:34px}.paper .md h3{font-size:29px}.paper .md table{font-size:22px}
 .head{display:flex;gap:16px;align-items:baseline;max-width:1100px;width:100%;margin:0 auto 14px;font-size:24px;color:var(--mute)}.head b{color:var(--sun)}
+.paper .sheet{padding:26px 34px}.paper .sheet .many table{font-size:18px}
