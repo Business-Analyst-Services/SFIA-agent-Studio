@@ -9,15 +9,42 @@ const text = (t: string): Block => ({ type: "text", text: t });
 const OUTPUT = `SPOKEN: I've drafted the work with acceptance criteria. Please check the open question on who sends the welcome email.
 
 # New starter onboarding
+Status: Draft
+Owner: To confirm | Version: 0.1
 
 As a **new starter**, I want one checklist, so that I know what to do on day one.
 
+\`\`\`tiles
+Steps | 4 | contract to day one
+Open questions | 2 | need the room
+\`\`\`
+
+## How it works
+
+\`\`\`flow
+Start: Contract signed
+Checklist created
+All items ticked?
+- No: remind the owner
+- Yes: tell the manager
+End: Starter is ready
+\`\`\`
+
 ## Acceptance criteria
 
-| # | Given | Then |
-|---|---|---|
-| 1 | A signed contract | A checklist is created |
-| 2 | All items are ticked | The manager is told |
+| # | Given | Then | Priority | Status |
+|---|---|---|---|---|
+| 1 | A signed contract | A checklist is created | Must | To confirm |
+| 2 | All items are ticked | The manager is told | Should | Draft |
+
+\`\`\`gherkin
+Scenario: Checklist is created
+  Given a contract is signed
+  Then a checklist is created
+\`\`\`
+
+> [!WARNING]
+> Nobody owns the welcome email yet, so day one could be missed.
 
 ## Open questions
 
