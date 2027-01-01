@@ -2,6 +2,7 @@
 // Run: npm test   (no API key or channel credentials needed)
 import http from "node:http";
 import assert from "node:assert/strict";
+import { sendStream } from "./fake-claude.js";
 
 const fake = http.createServer((req, res) => {
   let body = "";
@@ -23,6 +24,7 @@ const fake = http.createServer((req, res) => {
     } else {
       out = msg([{ type: "text", text: "Report: triaged, no MCP tools connected, recommend restarting the app pool." }], "end_turn");
     }
+    if (r.stream) return void sendStream(res, out); // agents stream their answer
     res.writeHead(200, { "content-type": "application/json", "request-id": "req_test" });
     res.end(JSON.stringify(out));
   });

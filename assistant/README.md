@@ -46,13 +46,20 @@ Agents are read from the repo's `agents/` folder. Regenerate them at another lev
 3. **Agents join.** Each one appears as a participant, does its task, and presents it out loud. The room approves the work or sends it back with a comment.
 4. **After the meeting.** Agents carry on when the call ends. The same link becomes the meeting's record, with the summary, transcript and work to review.
 
+**Does the work line up?** When one piece of work is made from another (a design from requirements, tests from a design), the later agent waits for the earlier one and has to deal with every item in it. When it finishes, the app fills in a traceability matrix: each item down the side, each later deliverable across the top, marked Covered, Partial, Missing, Not aligned (the two say different things) or n/a, with what to fix and the evidence. Every deliverable is traced to the ones it was made from and to where the chain started, so requirements are followed all the way through. It also lists extras that nothing earlier asked for.
+
+- It is checked again whenever either side changes. Muster tells the room about the gaps, and **Send back** starts with them filled in. Gaps don't block approval; the room decides.
+- **Check it** on the *Plan and work* panel, or asking Muster, does the same for finished work that wasn't planned as a chain, including past meetings. It compares everything with the first deliverable.
+- Claude judges each item, then `src/meet/trace.ts` checks that answer: the quoted words must really be in the work, and every numbered item must be accounted for. Anything that fails shows as **To confirm**, never as Covered. It can still misjudge meaning, so read the evidence before you approve.
+- For a build, it checks the agent's write-up, not the code. Each check is an extra call to Muster's model with both pieces of work in it, so longer chains cost more and take longer.
+
 **How the work is laid out.** Each agent writes to the format of the output it is handing over: a details line, headline tiles, tables with coloured statuses, flows, boards, scenarios and callouts. `data/output-formats.json` holds the shape of 500 outputs across the 75 agents. It was made from the output mockups deck with `scripts/extract_output_formats.py`, which leaves out the deck's made-up content. `src/meet/formats.ts` tells an agent how to write the blocks, and `public/meet/md.js` draws them. An output is still plain Markdown when downloaded.
 
 **Who can do what.** People with `MUSTER_TEAM_CODE` can start meetings, let guests in, agree plans and approve work. Everyone else is a guest who waits to be let in. Guests can talk to Muster, but can't approve anything. Names are typed in, not verified, so approvals rest on keeping the team code within the team.
 
 **Speech.** Each person's browser turns their own speech into text (use Chrome or Edge; Safari has not been tested). Chrome sends that audio to Google to do it. Firefox users can be seen and heard, but have to type to Muster.
 
-**Limits.** Up to 8 people, because video goes directly between browsers. Run one copy of the server only: live meetings are held in its memory. A restart drops calls for a few seconds, then browsers reconnect; agents that were working stop, and a team member can start them again. Pending requests to use an outside tool are lost on restart. Meetings are kept until someone deletes the files in `MUSTER_DATA_DIR/meetings`. There is no spend cap in the app, so set one in the Claude Console.
+**Limits.** Up to 8 people, because video goes directly between browsers. Run one copy of the server only: live meetings are held in its memory. A restart drops calls for a few seconds, then browsers reconnect; agents that were working stop, and a team member can start them again. Pending requests to use an outside tool are lost on restart. Meetings are kept until someone deletes the files in `MUSTER_DATA_DIR/meetings`. Apart from builds, there is no spend cap in the app, so set one in the Claude Console.
 
 **Models.** Muster uses `MUSTER_MEET_MODEL` (default `claude-opus-5-6`, which needs 30-day data retention on your Claude account), and agents use `MUSTER_AGENT_MODEL`. If a safety check declines a request, the API retries it on a fallback model.
 
@@ -68,6 +75,23 @@ Start a meeting on `/meet` with a Teams or Google Meet link, and Muster joins th
 What people say goes to Recall.ai to be written down (English only; outside the EU region this happens in the US). Muster asks Recall.ai to keep no recording. The transcript is kept here with the meeting. Muster says in the call's chat that it is listening, but the chat can be closed to guests, so tell people yourself too.
 
 How it works: the bot opens `/meet/<id>/stage` and streams that page as its camera and microphone; what people say arrives at `/api/meet/<id>/recall`. Both need a key made for that one meeting. Tests use a stand-in for Recall.ai (`src/fake-recall.ts`).
+
+### Building software
+
+With a GitHub repository connected, agents can build working software as well as write documents. Muster marks those tasks as builds in its plan.
+
+1. **Set it up.** Make a **private** GitHub repository with a README. Create a fine-grained token for that repository only (Contents: read and write, Pull requests: read and write, Deployments: read) and set `MUSTER_GITHUB_TOKEN` and `MUSTER_BUILD_REPO`. Import the repository into Vercel under the same GitHub account, and connect a Neon database to it.
+2. **An agent builds.** It works in a private workspace hosted by Anthropic (Claude Managed Agents, beta), starting from the project's code, the notes, the transcript and the other agents' documents. It has to run tests, a type check and a production build, and a separate check grades the result.
+3. **The code is saved.** This server puts the work on a `muster/<meeting>` branch as one commit and opens a pull request. Vercel builds a preview, and the link appears on the meeting page.
+4. **A person puts it live.** A team member presses **Go live**. That merges exactly the version on the preview, and the page says it is live only once the hosting service reports that. Muster and the agents can't do this step, by voice or otherwise.
+
+**What keeps it safe.** The workspace holds no keys and can only reach package registries. Only this server has the GitHub token, and it refuses public repositories, changes to `.github/workflows`, and work that doesn't start from the current code. For a hard stop outside this app too, protect the main branch in GitHub.
+
+**Cost.** Each build stops at `MUSTER_BUILD_CAP_USD` (default 10, at list price). Sending work back starts a new build with its own cap.
+
+**Limits.** Builds run one at a time. Agents can't read Vercel's build logs, so if a preview fails, paste the error in when you send the work back. If two meetings change the same code, the second may not merge. A preview's address may ask people to sign in to Vercel. Build workspaces, including the meeting's transcript, stay in your Claude Console until you delete them. A restart stops a build here, but **Start again** picks up the same workspace. Going live needs `DATABASE_URL` set for Vercel's Production environment too.
+
+`src/build-selftest.ts` tests this with stand-ins for Claude, GitHub and Vercel, and real git.
 
 ### Put it online
 
@@ -118,7 +142,9 @@ Any container host works (Azure App Service, AWS App Runner, Fly.io, Cloud Run).
 | `src/approvals.ts` | Pending actions and their approval or rejection |
 | `src/channels/*` | Web, webhook, Slack, Teams and Gmail adapters |
 | `src/meet/*`, `public/meet/*` | The meeting room: call set-up, Muster in the call, saved meetings, and the page itself |
+| `src/meet/trace.ts` | The traceability matrix between deliverables |
 | `src/meet/external.ts`, `public/meet/stage.*` | Muster in Teams and Google Meet: the Recall.ai bot, and the page it shows |
+| `src/meet/builder.ts`, `github.ts`, `delivery.ts` | Building software: the agent's workspace, the repository, previews and going live |
 | `src/demo.ts`, `src/fake-claude.ts` | A scripted stand-in for Claude, for tests and offline demos |
 | `public/muster.js` | Embeddable web widget with the Muster character |
 
