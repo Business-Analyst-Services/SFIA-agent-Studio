@@ -23,9 +23,9 @@ function draw(){if(!S)return;
  dog.classList.toggle('talk',!!talk);side.hidden=!list();show.classList.toggle('split',!side.hidden);
  if(!now)words.replaceChildren(S.muster==='in'||S.tasks.length?'':'Say “Muster, join us” to bring me in.');
  if(!screen)return;
- const t=S.showing!=null&&!(S.plan&&S.plan.status==='proposed')?S.tasks.find(x=>x.id===S.showing):null,text=t&&out[t.id];
+ const t=S.showing!=null&&!(S.plan&&S.plan.status==='proposed')?(S.showing===0?{id:0,name:'Traceability matrix',deliverable:'how the work lines up'}:S.tasks.find(x=>x.id===S.showing)):null,text=t&&out[t.id];
  if(text){const key=t.id+text;if(key!==shown){shown=key;const a=el('article','md sheet');a.innerHTML=md(text);paper.replaceChildren(a);paper.scrollTop=0;pause=Date.now()+12000;root.replaceChildren(head,paper)}
-  head.replaceChildren(el('b','',t.name),t.deliverable+', '+STAT[t.status])}
+  head.replaceChildren(el('b','',t.name),t.deliverable+(t.status?', '+STAT[t.status]:''))}
  else if(shown||!show.isConnected){shown='';root.replaceChildren(show)}}
 /* Long work scrolls by itself, about a screen every 25 seconds, then starts again. */
 let pause=0;

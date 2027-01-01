@@ -46,6 +46,13 @@ Agents are read from the repo's `agents/` folder. Regenerate them at another lev
 3. **Agents join.** Each one appears as a participant, does its task, and presents it out loud. The room approves the work or sends it back with a comment.
 4. **After the meeting.** Agents carry on when the call ends. The same link becomes the meeting's record, with the summary, transcript and work to review.
 
+**Does the work line up?** When one piece of work is made from another (a design from requirements, tests from a design), the later agent waits for the earlier one and has to deal with every item in it. When it finishes, the app fills in a traceability matrix: each item down the side, each later deliverable across the top, marked Covered, Partial, Missing, Not aligned (the two say different things) or n/a, with what to fix and the evidence. Every deliverable is traced to the ones it was made from and to where the chain started, so requirements are followed all the way through. It also lists extras that nothing earlier asked for.
+
+- It is checked again whenever either side changes. Muster tells the room about the gaps, and **Send back** starts with them filled in. Gaps don't block approval; the room decides.
+- **Check it** on the *Plan and work* panel, or asking Muster, does the same for finished work that wasn't planned as a chain, including past meetings. It compares everything with the first deliverable.
+- Claude judges each item, then `src/meet/trace.ts` checks that answer: the quoted words must really be in the work, and every numbered item must be accounted for. Anything that fails shows as **To confirm**, never as Covered. It can still misjudge meaning, so read the evidence before you approve.
+- For a build, it checks the agent's write-up, not the code. Each check is an extra call to Muster's model with both pieces of work in it, so longer chains cost more and take longer.
+
 **How the work is laid out.** Each agent writes to the format of the output it is handing over: a details line, headline tiles, tables with coloured statuses, flows, boards, scenarios and callouts. `data/output-formats.json` holds the shape of 500 outputs across the 75 agents. It was made from the output mockups deck with `scripts/extract_output_formats.py`, which leaves out the deck's made-up content. `src/meet/formats.ts` tells an agent how to write the blocks, and `public/meet/md.js` draws them. An output is still plain Markdown when downloaded.
 
 **Who can do what.** People with `MUSTER_TEAM_CODE` can start meetings, let guests in, agree plans and approve work. Everyone else is a guest who waits to be let in. Guests can talk to Muster, but can't approve anything. Names are typed in, not verified, so approvals rest on keeping the team code within the team.
@@ -135,6 +142,7 @@ Any container host works (Azure App Service, AWS App Runner, Fly.io, Cloud Run).
 | `src/approvals.ts` | Pending actions and their approval or rejection |
 | `src/channels/*` | Web, webhook, Slack, Teams and Gmail adapters |
 | `src/meet/*`, `public/meet/*` | The meeting room: call set-up, Muster in the call, saved meetings, and the page itself |
+| `src/meet/trace.ts` | The traceability matrix between deliverables |
 | `src/meet/external.ts`, `public/meet/stage.*` | Muster in Teams and Google Meet: the Recall.ai bot, and the page it shows |
 | `src/meet/builder.ts`, `github.ts`, `delivery.ts` | Building software: the agent's workspace, the repository, previews and going live |
 | `src/demo.ts`, `src/fake-claude.ts` | A scripted stand-in for Claude, for tests and offline demos |

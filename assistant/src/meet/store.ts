@@ -13,7 +13,7 @@ export interface Line {
   text: string;
 }
 
-export interface Assignment { agentId: string; name: string; family: string; task: string; deliverable: string; build?: boolean } // build = makes working software, not a document
+export interface Assignment { agentId: string; name: string; family: string; task: string; deliverable: string; build?: boolean; buildsOn?: number[]; buildsOnTasks?: number[] } // build = makes working software, not a document. buildsOn = earlier entries of the same plan, counted from 1; buildsOnTasks = work that exists already
 export interface Plan { id: number; goal: string; assignments: Assignment[]; status: "proposed" | "agreed" | "replaced" | "rejected"; at: number; agreedBy?: string }
 
 export type TaskStatus = "working" | "review" | "approved" | "failed" | "interrupted";
@@ -21,8 +21,10 @@ export interface Task extends Assignment {
   id: number;
   planId: number;
   goal: string;
+  from?: number[];    // the tasks this work is made from; it waits for them and is traced back to them
   status: TaskStatus;
   output: string;
+  items?: TraceItem[]; // what this version of the output asks later work to deal with
   spoken: string;     // the one line the agent says when it takes the floor
   changedAt: number;  // when the status last changed
   round: number;      // 1, then one more each time the room sends it back
@@ -57,6 +59,13 @@ export interface Site {
   live?: { sha: string; by: string; at: number; state: "waiting" | "ready" | "failed" | "none"; url?: string };
 }
 
+/** Something in one deliverable that later work should deal with. */
+export interface TraceItem { ref: string; item: string; priority: string }
+/** What one later deliverable does about an item. extra = only in the later work; unsure = the check could not be confirmed against the text. */
+export interface TraceRow extends TraceItem { match: string; status: "covered" | "partial" | "missing" | "conflict" | "n/a" | "extra" | "unsure"; note: string }
+/** How one deliverable lines up with an earlier one. linked = IDs in the later work that an item was matched to. */
+export interface Trace { from: number; to: number; state: "checking" | "done" | "failed"; rows: TraceRow[]; extras: TraceRow[]; linked: string[]; error?: string }
+
 export interface Meeting {
   id: string;
   title: string;
@@ -68,6 +77,7 @@ export interface Meeting {
   lines: Line[];
   plans: Plan[];
   tasks: Task[];
+  traces: Trace[];
   summary: string;
   external?: ExternalCall;
   site?: Site;
@@ -87,6 +97,8 @@ for (const f of readdirSync(dir).filter(f => f.endsWith(".json"))) {
     const m = JSON.parse(readFileSync(join(dir, f), "utf8")) as Meeting;
     // Work that was running when the server stopped is not re-run by itself: it may have used tools already.
     for (const t of m.tasks) if (t.status === "working") { t.status = "interrupted"; t.step = undefined; t.changedAt = Date.now(); }
+    m.traces ??= []; // meetings saved before there was a matrix
+    for (const t of m.traces) if (t.state === "checking") { t.state = "failed"; t.error = "A restart stopped the check."; }
     meetings.set(m.id, m);
   } catch (e) { console.error(`Could not read meeting ${f}:`, e instanceof Error ? e.message : e); }
 }
@@ -97,7 +109,7 @@ export const listMeetings = () => [...meetings.values()].sort((a, b) => b.create
 export function createMeeting(title: string, notes: string, external?: ExternalCall): Meeting {
   const m: Meeting = {
     id: newMeetingId(), title, notes, createdAt: Date.now(), listening: true, muster: "listening",
-    lines: [], plans: [], tasks: [], summary: "", external, nextId: 1,
+    lines: [], plans: [], tasks: [], traces: [], summary: "", external, nextId: 1,
   };
   meetings.set(m.id, m);
   writeNow(m);

@@ -3,7 +3,7 @@ const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&qu
 /* Words in a status, priority or result column get a colour. The first match wins, so "not met" is red before "met" is green. */
 const PILL_COLUMN=/\b(status|state|priority|severity|impact|likelihood|result|rag|confidence|coverage|criticality|rating)\b/i;
 /* A column under any other heading gets colours too when every cell is one of these, as in a traceability matrix. */
-const PILL_WORD=/^(covered|partial|partly|missing|extreme|severe|critical|high|major|medium|moderate|minor|low|pass(ed)?|fail(ed)?|met|not met|partly met|blocked|done|in progress|not started)$/i,PILL_BLANK=/^(|-|–|—|n\/a|none|to confirm|tbc)$/i;
+const PILL_WORD=/^(covered|partial|partly|missing|extreme|severe|critical|high|major|medium|moderate|minor|low|pass(ed)?|fail(ed)?|met|not met|partly met|blocked|done|in progress|not started|not aligned|checking|not checked)$/i,PILL_BLANK=/^(|-|–|—|n\/a|none|to confirm|tbc)$/i;
 const PILLS=[['grey',/\b(not started|not run|n\/a|won'?t|none|to do|backlog)\b/i],['amber',/\b(part(ly|ial|ially)?|to confirm|tbc)\b/i],['red',/\b(must|high|critical|severe|extreme|major|fail(ed|ing|s)?|blocked|overdue|at risk|off track|red|not \w+|missing|rejected|breach(ed)?|sev(erity)? ?1|p1|urgent)\b/i],
  ['amber',/\b(should|medium|moderate|amber|in progress|in review|pending|draft|open|proposed|waiting|needs \w+|flaky|sev(erity)? ?2|p2)\b/i],['green',/\b(could|low|minor|done|pass(ed|es|ing)?|met|approved|complete(d)?|closed|resolved|green|on track|covered|agreed|ready|live|yes)\b/i]];
 const pill=t=>`<span class="pill ${(PILLS.find(([,re])=>re.test(t))||['grey'])[0]}">${esc(t)}</span>`;

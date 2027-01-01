@@ -111,19 +111,39 @@ await dana.until("Muster to finish", c => !c.state.thinking);
 dana.send({ type: "utterance", text: "Yes, I agree" });
 await dana.until("finished work", c => c.state.tasks.length === 3 && c.state.tasks.every((t: any) => t.status === "review"));
 assert.equal(dana.state.plan.agreedBy, "Dana");
-assert.equal(dana.type("output").length, 3);
-assert.ok(!dana.type("output")[0].output.includes("SPOKEN"));
+const work = dana.type("output").filter(o => o.taskId);
+assert.deepEqual(work.map(o => o.taskId), dana.state.tasks.map((t: any) => t.id)); // each waits for the work it builds on
+assert.ok(!work[0].output.includes("SPOKEN"));
 assert.ok(dana.type("speak").some(s => s.who === "Testing" && s.taskId));
 await dana.until("wrap", c => c.type("speak").some(s => /ready on screen/.test(s.text)));
 console.log("✓ agents join after a spoken yes, deliver, and present their own work");
 
 const [a, b] = dana.state.tasks;
+await dana.until("the checks", c => c.state.traces.length === 3 && c.state.traces.every((t: any) => t.state === "done"));
+const pairs = () => dana.state.traces.map((t: any) => `${t.from - a.id}>${t.to - a.id} ${t.covered}/${t.total} ${t.gaps}`).sort();
+assert.deepEqual(pairs(), ["0>1 2/3 2", "0>2 1/3 2", "1>2 1/2 1"]); // every pair, and the first list all the way through
+let matrix = dana.type("output").findLast(o => o.taskId === 0).output as string;
+assert.match(matrix, /\| R-01 A checklist is created \| Must \| Covered \| Covered \| Covered \|/);
+assert.match(matrix, /\| R-02 The manager is told within one day \| Must \| Covered \| Not aligned \| Not aligned \|/);
+assert.match(matrix, /\| R-03 The checklist is archived \| Could \| Missing \| Missing \| Missing \|/);
+assert.match(matrix, /S-03 Order a desk plant \| Process map \| Extra/);
+assert.match(fake.seen.at(-1)!, /Not aligned: R-02/);
+assert.ok(!JSON.stringify(dana.state.tasks).includes('"items"'));
+console.log("✓ each deliverable is checked against the ones before it, and the gaps reach the screen and Muster");
+
 guest.send({ type: "review", id: a.id, ok: true });
 dana.send({ type: "review", id: a.id, ok: true });
 dana.send({ type: "review", id: b.id, ok: false, comment: "Add week two" });
 await dana.until("approval", c => c.state.tasks[0].status === "approved");
 assert.equal(dana.state.tasks[0].reviewedBy, "Dana");
 await dana.until("version 2", c => c.state.tasks[1].round === 2 && c.state.tasks[1].status === "review");
+await dana.until("a new check", c => c.state.traces.every((t: any) => t.state === "done" && !t.redoing));
+const tests = dana.state.tasks[2], asked = dana.type("output").length;
+guest.send({ type: "trace" }); await pause(50);
+assert.equal(dana.type("output").length, asked, "a guest can't start a check");
+dana.send({ type: "review", id: tests.id, ok: false, comment: "Make it one day" });
+await dana.until("the tests redone and checked", c => c.type("output").length > asked + 2 && c.state.tasks[2].status === "review" && c.state.traces.every((t: any) => t.state === "done" && !t.redoing));
+console.log("✓ work that changes is checked again");
 console.log("✓ team approves or sends work back, and the agent does another version");
 
 const { requestApproval } = await import("./approvals.js");

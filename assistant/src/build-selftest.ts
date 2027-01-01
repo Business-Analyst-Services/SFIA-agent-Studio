@@ -162,6 +162,16 @@ console.log("✓ refuses workflow files and public repositories, stops at the ca
 
 [t] = plan([{ agent_id: "testing", task: "Test it", deliverable: "Report" }]);
 await until("a document", () => t.status === "review"); assert.ok(claude.seen.at(-1)!.includes("Candidate list") || claude.seen.at(-1)!.includes("stage field"));
+const made = claude.seen.length, [app, guide] = plan([
+  { agent_id: "software-engineering", task: "x", deliverable: "App", build: true },
+  { agent_id: "testing", task: "Write the guide", deliverable: "Guide", builds_on: [1] },
+]);
+await until("waiting for the build", () => /waiting for/.test(guide.step ?? "")); assert.equal(claude.seen.length, made);
+await until("the guide", () => guide.status === "review"); assert.equal(app.status, "review");
+// This stand-in can't do the traceability check, so it has to say so and leave the work alone.
+await until("a failed check", () => m.traces.some(x => x.from === app.id && x.to === guide.id && x.state === "failed"));
+assert.throws(() => muster.propose("x", [{ agent_id: "testing", task: "x", deliverable: "y", builds_on: [1] }]), /entries before it/);
+console.log("✓ work made from a build waits for it, and a check that fails says so");
 claude.mode = "cutoff"; [t] = plan([{ agent_id: "testing", task: "Test it", deliverable: "Report" }]);
 await until("a cut-off", () => t.status === "failed"); assert.match(t.error!, /cut off/);
 assert.ok(!readFileSync(join(tmp, "data/logs/audit.jsonl"), "utf8").includes(KEY)); store.flush();

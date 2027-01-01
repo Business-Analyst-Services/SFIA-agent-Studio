@@ -25,6 +25,7 @@ assert.match(table, /<td>High street<\/td><td><span class="pill red">Not met/);
 assert.match(table, /green">Met.*amber">Partly met.*grey">Something else/);
 const matrix = md("| Requirement | Design | Notes |\n|---|---|---|\n| R-01 | Covered | High street |\n| R-02 | **Missing** | Low |\n| R-03 | n/a | |");
 assert.match(matrix, /green">Covered.*<td>High street<\/td>.*red">Missing.*<td>Low<\/td>.*grey">n\/a/);
+assert.match(md("| Item | Design | Tests |\n|---|---|---|\n| R-01 | Covered | Not aligned |\n| R-02 | Checking | To confirm |"), /green">Covered.*red">Not aligned.*grey">Checking.*amber">To confirm/);
 assert.match(md(`${F}tiles\nOpen | 6 | two are high\n${F}`), /<small>Open<\/small><b>6<\/b><span>two are high<\/span>/);
 const flow = md(`${F}flow\nStart: Signed\nTicked?\n- No: remind\nEnd: Ready\n${F}`);
 assert.match(flow, /<li class="start">.*<li class="decide"><div>Ticked\?<ul><li><strong>No:<\/strong> remind<\/li><\/ul><\/div><\/li><li class="end">/);

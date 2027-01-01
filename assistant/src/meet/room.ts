@@ -13,6 +13,7 @@ import { Muster, currentPlan, type Stage } from "./brain.js";
 import { asksToStop, isEcho, isSameSpeech } from "./hearing.js";
 import { Bridge, isActive, keyOk, makeCall, parseCallLink, publicUrl, readEvent, setupProblem, type CallEvent } from "./external.js";
 import { getClip, hasVoice, iceServers, synthesise } from "./services.js";
+import { traceMatrix, traceView } from "./trace.js";
 import { createMeeting, getMeeting, listMeetings, save, type Caller, type Line, type Meeting, type Task } from "./store.js";
 
 const MAX_PEOPLE = 8; // every browser sends video to every other one, so larger rooms would strain home connections
@@ -65,8 +66,11 @@ class Room implements Stage {
   }
   openStage(ws: WebSocket) {
     this.stages.add(ws);
-    send(ws, { type: "welcome", state: this.stageView(), outputs: Object.fromEntries(this.m.tasks.map(t => [t.id, t.output])) });
+    send(ws, { type: "welcome", state: this.stageView(), outputs: this.outputs() });
   }
+
+  /** Every finished piece of work by task id. 0 is the traceability matrix. */
+  outputs() { return { 0: traceMatrix(this.m), ...Object.fromEntries(this.m.tasks.map(t => [t.id, t.output])) }; }
 
   view() {
     const m = this.m, x = m.external;
@@ -74,7 +78,7 @@ class Room implements Stage {
       external: x ? { platform: x.platform, url: x.url, status: x.status, reason: x.reason, sharing: x.sharing, showing: x.showing, voice: hasVoice(), people: x.people.filter(p => p.here) } : null,
       id: m.id, title: m.title, notes: m.notes, createdAt: m.createdAt, endedAt: m.endedAt, listening: m.listening, summary: m.summary,
       muster: m.muster, site: m.site ?? null, thinking: this.muster.thinking, plan: currentPlan(m) ?? null,
-      tasks: m.tasks.map(({ output: _output, sessionId: _session, ...t }) => t),
+      tasks: m.tasks.map(({ output: _output, items: _items, sessionId: _session, ...t }) => t), traces: traceView(m),
       people: [...this.people.values()].map(({ id, name, team, audio, video, screen }) => ({ id, name, team, audio, video, screen })),
       approvals: [...this.approvals.values()].map(({ action: a, taskId }) => ({ id: a.id, taskId, tool: a.tool.name, risk: a.tool.risk, input: JSON.stringify(a.input, null, 2).slice(0, 2000) })),
     };
@@ -103,7 +107,7 @@ class Room implements Stage {
     this.voice = this.voice.then(async () => { const audio = await clip; if (at !== this.hushes) return; this.all({ type: "speak", who, text, taskId, audio }); this.stage({ type: "speak", who, text, taskId, audio }); });
   }
   hush() { this.hushes++; this.all({ type: "hush" }); this.stage({ type: "hush" }); }
-  sendOutput(t: Task) { const msg = { type: "output", taskId: t.id, output: t.output }; this.all(msg); this.stage(msg); }
+  sendOutput(t: Pick<Task, "id" | "output">) { const msg = { type: "output", taskId: t.id, output: t.output }; this.all(msg); this.stage(msg); }
   askApproval(action: PendingAction, t: Task) { this.approvals.set(action.id, { action, taskId: t.id }); this.sync(); }
 
   /** Two people never share a name in one meeting, so nobody can speak as someone else. */
@@ -127,7 +131,7 @@ class Room implements Stage {
     this.people.set(p.id, p);
     send(p.ws, {
       type: "welcome", you: { id: p.id, name: p.name, team: p.team, pass: p.pass }, call: others, ice, state: this.view(),
-      lines: this.m.lines, outputs: Object.fromEntries(this.m.tasks.map(t => [t.id, t.output])),
+      lines: this.m.lines, outputs: this.outputs(),
     });
     audit("meet.joined", { meeting: this.m.id, name: p.name, team: p.team });
     if (!this.m.endedAt) this.line("note", "", `${p.name} joined`);
@@ -208,6 +212,7 @@ class Room implements Stage {
     if (msg.type === "plan") { if (msg.ok === true) this.muster.agree(Number(msg.id), p.name); else this.muster.reject(Number(msg.id), p.name); return; }
     if (msg.type === "review") return this.muster.review(Number(msg.id), msg.ok === true, str(msg.comment, 4000), p.name);
     if (msg.type === "retry") return this.muster.retry(Number(msg.id), p.name);
+    if (msg.type === "trace") return void this.muster.checkAlignment();
     if (msg.type === "golive") return this.muster.delivery.goLive(str(msg.sha, 64), p.name);
     if (msg.type === "approval") {
       const id = str(msg.id, 20);
@@ -229,7 +234,7 @@ class Room implements Stage {
     }
     if (msg.type === "resend" && !isActive(x)) return void this.bridge.send();
     if (msg.type === "share") {
-      if (msg.id !== undefined) { x.showing = m.tasks.find(t => t.id === Number(msg.id))?.id; this.sync(); }
+      if (msg.id !== undefined) { x.showing = msg.id === 0 && m.traces.length ? 0 : m.tasks.find(t => t.id === Number(msg.id))?.id; this.sync(); }
       return this.bridge.share(msg.on === true);
     }
   }
