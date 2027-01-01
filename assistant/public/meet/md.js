@@ -1,9 +1,11 @@
 /* Shared by the meeting page and Muster's page inside an outside call. */
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* Words in a status, priority or result column get a colour. The first match wins, so "not met" is red before "met" is green. */
-const PILL_COLUMN=/\b(status|state|priority|severity|impact|likelihood|result|rag|confidence|coverage|criticality|risk (level|rating))\b/i;
-const PILLS=[['grey',/\b(not started|not run|n\/a|won'?t|none|to do|backlog)\b/i],['amber',/\b(part(ly|ial|ially)?|to confirm|tbc)\b/i],['red',/\b(must|high|critical|severe|fail(ed|ing|s)?|blocked|overdue|at risk|off track|red|not \w+|missing|rejected|breach(ed)?|sev(erity)? ?1|p1|urgent)\b/i],
- ['amber',/\b(should|medium|moderate|amber|in progress|in review|pending|draft|open|proposed|waiting|needs \w+|flaky|sev(erity)? ?2|p2)\b/i],['green',/\b(could|low|done|pass(ed|es|ing)?|met|approved|complete(d)?|closed|resolved|green|on track|covered|agreed|ready|live|yes)\b/i]];
+const PILL_COLUMN=/\b(status|state|priority|severity|impact|likelihood|result|rag|confidence|coverage|criticality|rating)\b/i;
+/* A column under any other heading gets colours too when every cell is one of these, as in a traceability matrix. */
+const PILL_WORD=/^(covered|partial|partly|missing|extreme|severe|critical|high|major|medium|moderate|minor|low|pass(ed)?|fail(ed)?|met|not met|partly met|blocked|done|in progress|not started)$/i,PILL_BLANK=/^(|-|–|—|n\/a|none|to confirm|tbc)$/i;
+const PILLS=[['grey',/\b(not started|not run|n\/a|won'?t|none|to do|backlog)\b/i],['amber',/\b(part(ly|ial|ially)?|to confirm|tbc)\b/i],['red',/\b(must|high|critical|severe|extreme|major|fail(ed|ing|s)?|blocked|overdue|at risk|off track|red|not \w+|missing|rejected|breach(ed)?|sev(erity)? ?1|p1|urgent)\b/i],
+ ['amber',/\b(should|medium|moderate|amber|in progress|in review|pending|draft|open|proposed|waiting|needs \w+|flaky|sev(erity)? ?2|p2)\b/i],['green',/\b(could|low|minor|done|pass(ed|es|ing)?|met|approved|complete(d)?|closed|resolved|green|on track|covered|agreed|ready|live|yes)\b/i]];
 const pill=t=>`<span class="pill ${(PILLS.find(([,re])=>re.test(t))||['grey'])[0]}">${esc(t)}</span>`;
 const CALLOUT={NOTE:['note','Next'],WARNING:['warning','Watch'],CAUTION:['caution','Risk'],IMPORTANT:['caution','Important'],TIP:['tip','Recommended']};
 /* Blocks agents use besides plain Markdown. src/meet/formats.ts tells them how to write these. */
@@ -30,7 +32,7 @@ function md(src){
    out.push(badge?`<div class="title"><h${n}>${inline(m[2])}</h${n}>${badge}</div>${about}`:`<h${n}>${inline(m[2])}</h${n}>`);continue}
   if(/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)){out.push('<hr>');i++;continue}
   if(l.includes('|')&&/^\s*\|?\s*:?-{2,}/.test(lines[i+1]||'')){const head=cells(l);i+=2;const rows=[];while(i<lines.length&&lines[i].includes('|')&&lines[i].trim())rows.push(cells(lines[i++]));
-   const tint=head.map(c=>PILL_COLUMN.test(c)),cell=(c,n)=>tint[n]&&c&&c.length<=24&&!/[`\[<]/.test(c)?pill(c.replace(/\*/g,'')):inline(c);
+   const plain=c=>(c||'').replace(/\*/g,'').trim(),tint=head.map((c,n)=>PILL_COLUMN.test(c)||(rows.some(r=>PILL_WORD.test(plain(r[n])))&&rows.every(r=>PILL_WORD.test(plain(r[n]))||PILL_BLANK.test(plain(r[n]))))),cell=(c,n)=>tint[n]&&c&&c.length<=24&&!/[`\[<]/.test(c)?pill(c.replace(/\*/g,'')):inline(c);
    out.push(`<div class="tbl${head.length>6?' many':''}"><table><thead><tr>`+head.map(c=>`<th>${inline(c)}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,n)=>`<td>${cell(c,n)}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>');continue}
   if((m=l.match(/^\s*(?:([-*+])|\d+[.)])\s+/))){const tag=m[1]?'ul':'ol',b=[];
    while(i<lines.length){const x=lines[i].match(/^(\s*)(?:([-*+])|\d+[.)])\s+(.*)/);if(x){b.push([x[1].length>1,x[3]]);i++}else if(/^\s{2,}\S/.test(lines[i])&&b.length){b[b.length-1][1]+=' '+lines[i].trim();i++}else break}

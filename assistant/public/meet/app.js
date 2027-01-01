@@ -259,7 +259,7 @@ function openTask(id){const t=M.s.tasks.find(x=>x.id===id),text=M.outputs[id]||'
  if(M.me.team&&(t.status==='failed'||t.status==='interrupted'))btns.push(h('button',{class:'btn',onclick:()=>{tx({type:'retry',id});shut()}},'Start again'));
  if(M.me.team&&text&&M.s.external&&M.s.external.status==='in')btns.push(h('button',{class:'btn ghost',onclick:()=>{tx({type:'share',on:true,id});shut()}},'Show in the call'));
  if(text)btns.push(h('button',{class:'btn ghost',onclick:()=>{const u=URL.createObjectURL(new Blob([text],{type:'text/markdown'}));h('a',{href:u,download:`${t.name} - ${t.deliverable}`.replace(/[^\w -]/g,'').slice(0,80)+'.md'}).click();setTimeout(()=>URL.revokeObjectURL(u),2000)}},'Download'));
- dialog(t.name,[h('p',{class:'ask'},h('b',{},'Task: '),t.task,t.feedback.length>0&&[h('br'),h('b',{},'Sent back with: '),t.feedback[t.feedback.length-1]]),t.status==='working'?h('p',{class:'empty'},text?'Working on a new version. This is the last one.':'Still working. The result will appear here.'):null,t.error&&h('p',{class:'err'},t.error),text&&h('article',{class:'md sheet',html:md(text)}),say],btns,true)}
+ dialog(t.name,[h('details',{class:'ask',open:!text},h('summary',{},'What the agent was asked'),h('p',{},t.task),t.feedback.length>0&&h('p',{},h('b',{},'Sent back with: '),t.feedback[t.feedback.length-1])),t.status==='working'?h('p',{class:'empty'},text?'Working on a new version. This is the last one.':'Still working. The result will appear here.'):null,t.error&&h('p',{class:'err'},t.error),text&&h('article',{class:'md sheet',html:md(text)}),say],btns,true)}
 
 // ---------- after the meeting ----------
 function record(){const s=M.s;document.title=s.title+' · Muster';document.body.classList.remove('offline');ui={};
